@@ -19,7 +19,7 @@ final class PlaybackRecovery implements Player.Listener {
     private final Consumer<String> notice;
     private final PlaybackDiagnostics diagnostics;
     private int attempts;
-    private boolean pending,closed;
+    private boolean pending,closed,stallScheduled;
     private final Runnable stable;
     private final Runnable retry=this::retry;
     /** Restarts a stream that stays in buffering or stops advancing without the player reporting an error. */
@@ -94,12 +94,16 @@ final class PlaybackRecovery implements Player.Listener {
             playbackStarted=false;
             resetPicture();
         }
-        ui.removeCallbacks(stable); watch();
+        // Live sampling must survive rapid READY/BUFFERING transitions from a stalled renderer.
+        ui.removeCallbacks(stable);
+        if(!live || state==Player.STATE_IDLE) watch();
+        else if(state==Player.STATE_READY || state==Player.STATE_BUFFERING) scheduleStallCheck();
         if(state==Player.STATE_READY) { pending=false; ui.removeCallbacks(retry); if(!videoFailureShown) notice.accept(""); if(player.isPlaying()) ui.postDelayed(stable,STABLE_PLAYBACK_MS); }
         else if(state==Player.STATE_ENDED && live) schedule();
     }
     @Override public void onIsPlayingChanged(boolean playing) {
-        ui.removeCallbacks(stable); watch();
+        ui.removeCallbacks(stable);
+        if(!live) watch();
         if(playing) {
             playbackStarted=true;
             ui.postDelayed(stable,STABLE_PLAYBACK_MS);
@@ -125,6 +129,7 @@ final class PlaybackRecovery implements Player.Listener {
         // Rejoin live TV at the live edge; VOD keeps its current playback position.
         if(live) player.seekToDefaultPosition();
         player.prepare();
+        watch();
     }
     /**
      * The viewer asked to reload: reopen the same stream even if the player believes it is still playing
@@ -135,20 +140,28 @@ final class PlaybackRecovery implements Player.Listener {
         attempts=0; videoRestarts=0; ui.removeCallbacks(retry); pending=false;
         reopen();
     }
-    /** Re-arms the stall check whenever playback state changes; it runs every few seconds while the user expects playback. */
+    /** Resets the sampling window for a new playback session or playback intent. */
     private void watch() {
         ui.removeCallbacks(stall);
+        stallScheduled=false;
         lastPosition=-1;
         lastBufferedPosition=C.TIME_UNSET;
         lastMoved=SystemClock.elapsedRealtime();
         resetVideoSample();
         // A short live buffer or pause must not make a previously moving picture look like a slide.
         if(!live) videoFlowing=false;
-        if(!closed && player.getPlayWhenReady()) ui.postDelayed(stall,live?LIVE_CHECK_MS:CHECK_MS);
+        scheduleStallCheck();
+    }
+
+    private void scheduleStallCheck() {
+        if(closed || stallScheduled || !player.getPlayWhenReady()) return;
+        stallScheduled=true;
+        ui.postDelayed(stall,live?LIVE_CHECK_MS:CHECK_MS);
     }
     void diagnosticSample() { diagnostics.sample(); }
 
     private void checkStall() {
+        stallScheduled=false;
         diagnostics.sample();
         if(closed || !player.getPlayWhenReady() || pending || player.getPlayerError()!=null) return;
         if(player.getPlaybackSuppressionReason()!=Player.PLAYBACK_SUPPRESSION_REASON_NONE) { watch(); return; } // e.g. audio focus taken by another app
@@ -165,13 +178,13 @@ final class PlaybackRecovery implements Player.Listener {
             }
             boolean playing=state==Player.STATE_READY && player.isPlaying();
             if(playing) playbackStarted=true;
-            boolean startingLiveVideo=live && state==Player.STATE_BUFFERING && !playbackStarted;
-            if((playing || startingLiveVideo) && videoFrozen(now,position,playing)) {
+            boolean bufferingLiveVideo=live && state==Player.STATE_BUFFERING;
+            if((playing || bufferingLiveVideo) && videoFrozen(now,position,playing)) {
                 restart("video_stall");
                 return;
             }
         }
-        ui.postDelayed(stall,live?LIVE_CHECK_MS:CHECK_MS);
+        scheduleStallCheck();
     }
 
     private boolean liveBufferAdvanced() {
@@ -218,7 +231,7 @@ final class PlaybackRecovery implements Player.Listener {
         long frames=counters==null?0:counters.renderedOutputBufferCount;
         int queued=counters==null?0:counters.queuedInputBufferCount;
         boolean missingFirstFrame=live && frames==0 && !firstFrameRendered;
-        if(!playing && (!missingFirstFrame || queued==0)) {
+        if(!playing && queued==0) {
             resetVideoSample();
             return false;
         }
@@ -248,10 +261,12 @@ final class PlaybackRecovery implements Player.Listener {
         videoHealthySince=C.TIME_UNSET;
         boolean stillReceivingVideo=live && queued-inputAtFrames>=VIDEO_INPUTS_WITHOUT_OUTPUT;
         if(!videoFlowing && !missingFirstFrame && !stillReceivingVideo) return false;
+        if(!playing && !missingFirstFrame && !stillReceivingVideo) return false;
         long timeout=FIRST_FRAME_TIMEOUT_MS;
-        if(!playing) timeout=LIVE_START_STALL_MS;
+        if(!playing && missingFirstFrame) timeout=LIVE_START_STALL_MS;
         else if(videoFlowing && !missingFirstFrame) timeout=VIDEO_FROZEN_MS;
-        if(now-framesMoved<timeout || playing && position-positionAtFrames<timeout-1000) return false;
+        boolean clockMustAdvance=playing && !stillReceivingVideo;
+        if(now-framesMoved<timeout || clockMustAdvance && position-positionAtFrames<timeout-1000) return false;
         if(videoRestarts>=MAX_VIDEO_RESTARTS) {
             if(live && !videoFailureShown) {
                 videoFailureShown=true;

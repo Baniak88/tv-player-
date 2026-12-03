@@ -1,5 +1,7 @@
 package pl.tvplayer;
 
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 import androidx.media3.common.C;
 import androidx.media3.common.Format;
@@ -145,6 +147,45 @@ public class AndroidLiveVideoRecoveryTest {
         }
     }
 
+    @Test public void frequentBufferTransitionsDoNotHideAStalledVideoOutput() throws Exception {
+        LivePlayer frozen=new LivePlayer(true,new Size(1920,1080));
+        LivePlayer healthy=new LivePlayer(true,new Size(1920,1080));
+        Handler mainHandler=new Handler(Looper.getMainLooper());
+        Runnable transitions=new Runnable() {
+            @Override public void run() {
+                frozen.reportBufferTransition();
+                healthy.reportBufferTransition();
+                mainHandler.postDelayed(this,120);
+            }
+        };
+        main(() -> {
+            for(LivePlayer session:Arrays.asList(frozen,healthy)) {
+                session.counters=new DecoderCounters();
+                session.counters.renderedOutputBufferCount=1;
+                session.feedingVideo=true;
+                session.buffering=true;
+                session.start();
+                session.recovery.onRenderedFirstFrame();
+            }
+            healthy.moving=true;
+            transitions.run();
+        });
+        try {
+            assertTrue("The stuck picture must be detected while the player switches states",
+                frozen.reopened.await(13,TimeUnit.SECONDS));
+            main(() -> {
+                assertEquals(1,frozen.stops);
+                assertEquals(0,healthy.stops);
+            });
+        } finally {
+            main(() -> {
+                mainHandler.removeCallbacks(transitions);
+                frozen.recovery.close();
+                healthy.recovery.close();
+            });
+        }
+    }
+
     private static void main(Runnable action) {
         InstrumentationRegistry.getInstrumentation().runOnMainSync(action);
     }
@@ -196,6 +237,15 @@ public class AndroidLiveVideoRecoveryTest {
         void start() {
             startTime=SystemClock.elapsedRealtime();
             recovery=new PlaybackRecovery(player,true,message -> {});
+        }
+
+        void reportBufferTransition() {
+            buffering=false;
+            recovery.onPlaybackStateChanged(Player.STATE_READY);
+            recovery.onIsPlayingChanged(true);
+            buffering=true;
+            recovery.onPlaybackStateChanged(Player.STATE_BUFFERING);
+            recovery.onIsPlayingChanged(false);
         }
     }
 }
