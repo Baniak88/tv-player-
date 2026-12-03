@@ -73,6 +73,23 @@ public class AndroidLiveVideoRecoveryTest {
         }
     }
 
+    @Test public void keepsConnectionWhileLiveBufferIsFilling() throws Exception {
+        LivePlayer channel=new LivePlayer(true,new Size(1920,1080));
+        main(() -> {
+            channel.start();
+            channel.recovery.onIsPlayingChanged(true);
+            channel.buffering=true;
+            channel.recovery.onPlaybackStateChanged(Player.STATE_BUFFERING);
+        });
+        try {
+            assertTrue("Stall checks must observe the buffer beyond the normal stall timeout",
+                channel.sampledBuffer.await(16,TimeUnit.SECONDS));
+            main(() -> assertEquals(0,channel.stops));
+        } finally {
+            main(channel.recovery::close);
+        }
+    }
+
     private static void main(Runnable action) {
         InstrumentationRegistry.getInstrumentation().runOnMainSync(action);
     }
@@ -81,9 +98,10 @@ public class AndroidLiveVideoRecoveryTest {
         final ExoPlayer player;
         final CountDownLatch reopened=new CountDownLatch(1);
         final CountDownLatch sampledMovingVideo=new CountDownLatch(2);
+        final CountDownLatch sampledBuffer=new CountDownLatch(11);
         int stops,seeks;
-        long startTime;
-        boolean moving;
+        long startTime,bufferedPosition;
+        boolean moving,buffering;
         DecoderCounters counters;
         PlaybackRecovery recovery;
 
@@ -94,10 +112,15 @@ public class AndroidLiveVideoRecoveryTest {
             player=(ExoPlayer)Proxy.newProxyInstance(ExoPlayer.class.getClassLoader(),
                 new Class<?>[]{ExoPlayer.class},(proxy,method,args) -> {
                     switch(method.getName()) {
-                        case "getPlayWhenReady": case "isPlaying": return true;
-                        case "getPlaybackState": return Player.STATE_READY;
+                        case "getPlayWhenReady": return true;
+                        case "isPlaying": return !buffering;
+                        case "getPlaybackState": return buffering?Player.STATE_BUFFERING:Player.STATE_READY;
                         case "getPlaybackSuppressionReason": return Player.PLAYBACK_SUPPRESSION_REASON_NONE;
-                        case "getCurrentPosition": return SystemClock.elapsedRealtime()-startTime;
+                        case "getCurrentPosition": return buffering?0L:SystemClock.elapsedRealtime()-startTime;
+                        case "getBufferedPosition":
+                            bufferedPosition+=300;
+                            sampledBuffer.countDown();
+                            return bufferedPosition;
                         case "getCurrentTracks": return tracks;
                         case "getSurfaceSize": return surface;
                         case "getVideoDecoderCounters":

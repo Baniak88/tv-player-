@@ -179,9 +179,9 @@ public class PlayerActivity extends Activity {
     }
     private void changeChannel(int offset) {
         if(onDemand || channelQueue==null || !resumed || isFinishing() || isDestroyed() || enteringPip || isInPictureInPictureMode()) return; Channel channel=channelQueue.move(offset); if(channel==null) return;
-        // One player: stop the old source before opening the next and retain the decoder/audio output.
+        // Stop the old source while keeping the player attached to its video surface.
         ExoPlayer reusable=player;
-        if(player!=null) { closeRecovery(); view.setPlayer(null); if(playbackListener!=null) player.removeListener(playbackListener); player.stop(); player=null; } stopStreamObservation();
+        if(player!=null) { closeRecovery(); if(playbackListener!=null) player.removeListener(playbackListener); player.stop(); player=null; } stopStreamObservation();
         url=channel.url(); position=0;
         getIntent().putExtra("url",url).putExtra("name",channel.name()).putExtra("kind","tv").putExtra("group",channel.group()).putExtra("logo",channel.logo()).putExtra("guide",channel.guideUrl()).putExtra("epgId",channel.epgId()).putExtra("days",channel.archiveDays()).putExtra("timezone",channel.timezone());
         title.setText(channel.name()); error.setVisibility(View.GONE); startPlayback(reusable); revealLiveControls();
@@ -414,7 +414,7 @@ public class PlayerActivity extends Activity {
         else {
             android.content.Context playbackContext=!television && !onDemand?getApplicationContext():this;
             ExoPlayer.Builder builder=new ExoPlayer.Builder(playbackContext,PlaybackAudio.renderers(this));
-            builder.setLoadControl(PlaybackSettings.loadControl(this));
+            builder.setLoadControl(PlaybackSettings.loadControl(this,!onDemand));
             builder.setMediaSourceFactory(PlaybackNetwork.sources(this,onDemand?null:liveChannel()));
             if(television || !onDemand) builder.setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),true).setHandleAudioBecomingNoisy(true);
             player=builder.build();
@@ -422,7 +422,8 @@ public class PlayerActivity extends Activity {
         }
         player.setTrackSelectionParameters(PlaybackSettings.tracks(this,player.getTrackSelectionParameters()));
         if(television) player.setTrackSelectionParameters(PlaybackAudio.tracks(this,player.getTrackSelectionParameters()));
-        final ExoPlayer current=player; view.setPlayer(!television && !onDemand?channelControls(player):player);
+        final ExoPlayer current=player;
+        if(reusable==null) view.setPlayer(!television && !onDemand?channelControls(player):player);
         if(!television && !onDemand) describeChannelButtons();
         playbackListener=new Player.Listener() {
             @Override public void onIsPlayingChanged(boolean playing) {

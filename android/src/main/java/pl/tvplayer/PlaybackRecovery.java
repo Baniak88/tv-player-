@@ -23,7 +23,8 @@ final class PlaybackRecovery implements Player.Listener {
     private final Runnable retry=this::retry;
     /** Restarts a stream that stays in buffering or stops advancing without the player reporting an error. */
     private final Runnable stall=this::checkStall;
-    private long lastPosition=-1,lastMoved;
+    private long lastPosition=-1,lastBufferedPosition=C.TIME_UNSET,lastMoved;
+    private boolean playbackStarted;
     private long lastFrames=-1,framesMoved,positionAtFrames,videoHealthySince=C.TIME_UNSET;
     private DecoderCounters sampledDecoder;
     private boolean videoFlowing,firstFrameRendered,videoFailureShown;
@@ -32,7 +33,7 @@ final class PlaybackRecovery implements Player.Listener {
     private Runnable retrying=() -> { };
     void onRetry(Runnable listener) { retrying=listener==null?() -> { }:listener; }
     private static final long STALL_MS=12000,LIVE_STALL_MS=8000,VIDEO_FROZEN_MS=5000,CHECK_MS=2000;
-    private static final long LIVE_CHECK_MS=1000,FIRST_FRAME_TIMEOUT_MS=8000,STABLE_PLAYBACK_MS=30000;
+    private static final long LIVE_CHECK_MS=1000,LIVE_START_STALL_MS=15000,FIRST_FRAME_TIMEOUT_MS=8000,STABLE_PLAYBACK_MS=30000;
     private static final int MAX_ATTEMPTS=6,MAX_VIDEO_RESTARTS=2;
     PlaybackRecovery(ExoPlayer player,boolean live,Consumer<String> notice) {
         this.player=player; this.live=live; this.notice=notice;
@@ -85,14 +86,20 @@ final class PlaybackRecovery implements Player.Listener {
         if(live?recoverableLive(error):recoverable(error)) schedule();
     }
     @Override public void onPlaybackStateChanged(int state) {
-        if(state==Player.STATE_IDLE) resetPicture();
+        if(state==Player.STATE_IDLE) {
+            playbackStarted=false;
+            resetPicture();
+        }
         ui.removeCallbacks(stable); watch();
         if(state==Player.STATE_READY) { pending=false; ui.removeCallbacks(retry); if(!videoFailureShown) notice.accept(""); if(player.isPlaying()) ui.postDelayed(stable,STABLE_PLAYBACK_MS); }
         else if(state==Player.STATE_ENDED && live) schedule();
     }
     @Override public void onIsPlayingChanged(boolean playing) {
         ui.removeCallbacks(stable); watch();
-        if(playing) ui.postDelayed(stable,STABLE_PLAYBACK_MS);
+        if(playing) {
+            playbackStarted=true;
+            ui.postDelayed(stable,STABLE_PLAYBACK_MS);
+        }
     }
     @Override public void onPlayWhenReadyChanged(boolean ready,int reason) {
         watch();
@@ -126,6 +133,7 @@ final class PlaybackRecovery implements Player.Listener {
     private void watch() {
         ui.removeCallbacks(stall);
         lastPosition=-1;
+        lastBufferedPosition=C.TIME_UNSET;
         lastMoved=SystemClock.elapsedRealtime();
         resetVideoSample();
         // A short live buffer or pause must not make a previously moving picture look like a slide.
@@ -138,11 +146,27 @@ final class PlaybackRecovery implements Player.Listener {
         int state=player.getPlaybackState(); long now=SystemClock.elapsedRealtime();
         if(state==Player.STATE_READY || state==Player.STATE_BUFFERING) {
             long position=player.getCurrentPosition();
-            if(position!=lastPosition) { lastPosition=position; lastMoved=now; }
-            else if(now-lastMoved>=(live?LIVE_STALL_MS:STALL_MS)) { restart(); return; }
-            if(state==Player.STATE_READY && player.isPlaying() && videoFrozen(now,position)) { restart(); return; }
+            boolean bufferAdvanced=live && state==Player.STATE_BUFFERING && liveBufferAdvanced();
+            if(position!=lastPosition || bufferAdvanced) {
+                lastPosition=position;
+                lastMoved=now;
+            } else {
+                long stallTimeout=live?(playbackStarted?LIVE_STALL_MS:LIVE_START_STALL_MS):STALL_MS;
+                if(now-lastMoved>=stallTimeout) { restart(); return; }
+            }
+            if(state==Player.STATE_READY && player.isPlaying()) {
+                playbackStarted=true;
+                if(videoFrozen(now,position)) { restart(); return; }
+            }
         }
         ui.postDelayed(stall,live?LIVE_CHECK_MS:CHECK_MS);
+    }
+
+    private boolean liveBufferAdvanced() {
+        long bufferedPosition=player.getBufferedPosition();
+        boolean advanced=lastBufferedPosition!=C.TIME_UNSET && bufferedPosition>lastBufferedPosition;
+        lastBufferedPosition=bufferedPosition;
+        return advanced;
     }
 
     @Override public void onRenderedFirstFrame() {
