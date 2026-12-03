@@ -17,6 +17,7 @@ final class PlaybackRecovery implements Player.Listener {
     private final ExoPlayer player;
     private final boolean live;
     private final Consumer<String> notice;
+    private final PlaybackDiagnostics diagnostics;
     private int attempts;
     private boolean pending,closed;
     private final Runnable stable;
@@ -38,6 +39,7 @@ final class PlaybackRecovery implements Player.Listener {
     PlaybackRecovery(ExoPlayer player,boolean live,Consumer<String> notice) {
         this.player=player; this.live=live; this.notice=notice;
         stable=() -> { attempts=0; if(!live) videoRestarts=0; };
+        diagnostics=new PlaybackDiagnostics(player,live);
         player.addListener(this);
         // A player transferred from another screen may already have failed.
         if(player.getPlayerError()!=null) onPlayerError(player.getPlayerError());
@@ -112,6 +114,7 @@ final class PlaybackRecovery implements Player.Listener {
         if(attempts>=MAX_ATTEMPTS) { notice.accept("Nie udało się wznowić. Ponów odtwarzanie lub wybierz inny kanał."); return; }
         // A live stream the server simply closed is not a failure: reconnect at once; real errors back off 1 s, 2 s, 4 s…
         long delay=live && attempts==0 && player.getPlaybackState()==Player.STATE_ENDED?0:Math.min(8000,1000L<<attempts); attempts++; pending=true;
+        diagnostics.recovery("retry_scheduled");
         retrying.run(); ui.postDelayed(retry,delay); // retries stay silent; only a final failure is shown
     }
     private void retry() {
@@ -126,6 +129,7 @@ final class PlaybackRecovery implements Player.Listener {
      * (a frozen picture has no error, so prepare() alone would do nothing).
      */
     void retryNow() {
+        diagnostics.recovery("manual_refresh");
         attempts=0; videoRestarts=0; ui.removeCallbacks(retry); pending=false;
         reopen();
     }
@@ -140,7 +144,10 @@ final class PlaybackRecovery implements Player.Listener {
         if(!live) videoFlowing=false;
         if(!closed && player.getPlayWhenReady()) ui.postDelayed(stall,live?LIVE_CHECK_MS:CHECK_MS);
     }
+    void diagnosticSample() { diagnostics.sample(); }
+
     private void checkStall() {
+        diagnostics.sample();
         if(closed || !player.getPlayWhenReady() || pending || player.getPlayerError()!=null) return;
         if(player.getPlaybackSuppressionReason()!=Player.PLAYBACK_SUPPRESSION_REASON_NONE) { watch(); return; } // e.g. audio focus taken by another app
         int state=player.getPlaybackState(); long now=SystemClock.elapsedRealtime();
@@ -152,11 +159,11 @@ final class PlaybackRecovery implements Player.Listener {
                 lastMoved=now;
             } else {
                 long stallTimeout=live?(playbackStarted?LIVE_STALL_MS:LIVE_START_STALL_MS):STALL_MS;
-                if(now-lastMoved>=stallTimeout) { restart(); return; }
+                if(now-lastMoved>=stallTimeout) { restart("playback_stall"); return; }
             }
             if(state==Player.STATE_READY && player.isPlaying()) {
                 playbackStarted=true;
-                if(videoFrozen(now,position)) { restart(); return; }
+                if(videoFrozen(now,position)) { restart("video_stall"); return; }
             }
         }
         ui.postDelayed(stall,live?LIVE_CHECK_MS:CHECK_MS);
@@ -237,11 +244,13 @@ final class PlaybackRecovery implements Player.Listener {
             }
             return false;
         }
+        diagnostics.recovery(missingFirstFrame?"missing_first_frame":"frozen_frames");
         videoRestarts++;
         return true;
     }
     /** A silent stall (no error, no progress): reopen the same stream, at the live edge or at the current film position. */
-    private void restart() {
+    private void restart(String reason) {
+        diagnostics.recovery(reason);
         if(attempts>=MAX_ATTEMPTS) { notice.accept("Nie udało się wznowić. Ponów odtwarzanie lub wybierz inny kanał."); return; }
         attempts++; retrying.run(); // silent: the viewer only sees the picture continue
         reopen();
@@ -253,5 +262,5 @@ final class PlaybackRecovery implements Player.Listener {
         if(live) player.seekToDefaultPosition(); else player.seekTo(position);
         player.prepare(); player.play(); watch();
     }
-    void close() { closed=true; ui.removeCallbacksAndMessages(null); player.removeListener(this); }
+    void close() { closed=true; ui.removeCallbacksAndMessages(null); player.removeListener(this); diagnostics.close(); }
 }

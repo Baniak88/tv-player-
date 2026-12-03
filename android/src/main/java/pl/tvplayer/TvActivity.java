@@ -737,7 +737,8 @@ public final class TvActivity extends Activity {
         startActivity(intent);
     }
     @Override protected void onActivityResult(int request,int result,Intent data) {
-        super.onActivityResult(request,result,data); if(request!=LIVE_FULLSCREEN) return;
+        super.onActivityResult(request,result,data);
+        if(PlaybackDiagnosticActions.handleResult(this,request,result,data) || request!=LIVE_FULLSCREEN) return;
         PlaybackHandoff.discard(fullscreenToken); fullscreenToken=null;
         if(result!=RESULT_OK || data==null || data.getStringExtra("url")==null) return;
         String token=data.getStringExtra("playback_handoff"),returned=data.getStringExtra("url");
@@ -763,8 +764,8 @@ public final class TvActivity extends Activity {
         });
     }
     private void settings() {
-        new Ui.Dialog(this).setTitle("Ustawienia").setItems(new String[]{"Źródło: dodaj lub zmień","Źródło: odśwież listę","Połączenie internetowe (bufor)","Program TV (EPG): własny link XMLTV","Ekran i wygląd","O aplikacji"},(d,index) -> {
-            if(index==0) sourceDialog(); else if(index==1) refresh(); else if(index==2) PlaybackSettings.choose(this,() -> {}); else if(index==3) EpgSettings.choose(this,() -> GuideRepository.get(this).invalidateFailures()); else if(index==4) DisplaySettings.choose(this); else info();
+        new Ui.Dialog(this).setTitle("Ustawienia").setItems(new String[]{"Źródło: dodaj lub zmień","Źródło: odśwież listę","Połączenie internetowe (bufor)","Program TV (EPG): własny link XMLTV","Ekran i wygląd","O aplikacji",PlaybackDiagnosticActions.LABEL},(d,index) -> {
+            if(index==0) sourceDialog(); else if(index==1) refresh(); else if(index==2) PlaybackSettings.choose(this,() -> {}); else if(index==3) EpgSettings.choose(this,() -> GuideRepository.get(this).invalidateFailures()); else if(index==4) DisplaySettings.choose(this); else if(index==5) info(); else PlaybackDiagnosticActions.show(this,() -> {});
         }).setNegativeButton("Zamknij",null).show();
     }
     private void info() { new Ui.Dialog(this).setTitle(Ui.APP_NAME+" "+BuildConfig.VERSION_NAME).setMessage("Telewizja na żywo, filmy i seriale z Twojego źródła IPTV.\nProgram TV (EPG) i archiwum zależą od dostawcy.\n\nOK: wybierz lub odtwórz\nStrzałki: nawigacja\nMenu / przytrzymanie OK: opcje pozycji\nPlay/Pause: sterowanie odtwarzaniem").setPositiveButton("OK",null).show(); }

@@ -17,8 +17,8 @@ adb install apk/androidTest/debug/android-debug-androidTest.apk
 adb shell am force-stop pl.tvplayer.preview
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
-adb shell am instrument -w -r -e class pl.tvplayer.PlaybackRecoveryTest,pl.tvplayer.AndroidLiveVideoRecoveryTest,pl.tvplayer.PlaybackBandwidthTest,pl.tvplayer.StreamResumptionTest pl.tvplayer.preview.test/androidx.test.runner.AndroidJUnitRunner | tee android-tv-smoke-output/playback.txt
-grep -q 'OK (14 tests)' android-tv-smoke-output/playback.txt
+adb shell am instrument -w -r -e class pl.tvplayer.PlaybackRecoveryTest,pl.tvplayer.AndroidLiveVideoRecoveryTest,pl.tvplayer.AndroidPlaybackDiagnosticsTest,pl.tvplayer.PlaybackBandwidthTest,pl.tvplayer.StreamResumptionTest pl.tvplayer.preview.test/androidx.test.runner.AndroidJUnitRunner | tee android-tv-smoke-output/playback.txt
+grep -q 'OK (16 tests)' android-tv-smoke-output/playback.txt
 adb shell am force-stop pl.tvplayer.preview
 # Configure the phone before its process starts, so the first touch test is not
 # observing an Activity being recreated during a density change.
@@ -35,10 +35,10 @@ for attempt in {1..50}; do
 done
 curl --silent --fail http://127.0.0.1:8769/health >/dev/null
 adb shell am instrument -w -r -e class pl.tvplayer.AndroidResponsiveTest pl.tvplayer.preview.test/androidx.test.runner.AndroidJUnitRunner | tee android-tv-smoke-output/touch.txt
-grep -q 'OK (12 tests)' android-tv-smoke-output/touch.txt
+grep -q 'OK (13 tests)' android-tv-smoke-output/touch.txt
 test "$(adb shell settings get system accelerometer_rotation | tr -d '\r')" = 0
 echo 'ANDROID_SENSOR_ROTATION_WITH_SYSTEM_LOCK=passed'
 adb shell am force-stop pl.tvplayer.preview
 adb shell am instrument -w -r -e class pl.tvplayer.AndroidMovieHttpTest pl.tvplayer.preview.test/androidx.test.runner.AndroidJUnitRunner | tee android-tv-smoke-output/http.txt
 grep -q 'OK (11 tests)' android-tv-smoke-output/http.txt
-echo 'ANDROID_RESPONSIVE_CHECKS_PASSED=37'
+echo 'ANDROID_RESPONSIVE_CHECKS_PASSED=40'

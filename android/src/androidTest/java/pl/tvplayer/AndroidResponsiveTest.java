@@ -94,6 +94,45 @@ public class AndroidResponsiveTest extends AndroidFirestickTouchTest {
         playing((ExoPlayer)field(child,"player"));
         instrument().runOnMainSync(() -> PlaybackAudio.pcm(context(),false));
     }
+    @Test public void marksAndExportsPlaybackDiagnosticsFromOptions() throws Exception {
+        section("TV","tv",a.name());
+        waitFor("Preview missing",() -> { try { return preview()!=null; } catch(Exception e) { return false; } });
+        playing(preview());
+        opens(PlayerActivity.class.getName(),() -> tap(find(root(home),a.name())));
+        java.io.File report=java.io.File.createTempFile("oktv-diagnostics-", ".txt",context().getCacheDir());
+        android.content.Intent result=new android.content.Intent().setData(android.net.Uri.fromFile(report));
+        Instrumentation.ActivityMonitor picker=instrument().addMonitor(
+            new android.content.IntentFilter(android.content.Intent.ACTION_CREATE_DOCUMENT),
+            new Instrumentation.ActivityResult(Activity.RESULT_OK,result),true);
+        try {
+            openDiagnostics();
+            click("Włącz zbieranie logów");
+            openDiagnostics();
+            click("Oznacz problem");
+            click("Czarny ekran, dźwięk dalej gra");
+            openDiagnostics();
+            click("Zapisz raport .txt");
+            waitFor("Diagnostic report was not saved",() -> report.length()>0);
+            String content=java.nio.file.Files.readString(report.toPath());
+            assertTrue(content.contains("OKTV playback diagnostics v1"));
+            assertTrue(content.contains("BLACK_WITH_AUDIO"));
+            assertTrue(content.contains("sample state="));
+            assertFalse(content.contains(a.url()));
+            assertEquals(1,picker.getHits());
+        } finally {
+            instrument().removeMonitor(picker);
+            instrument().runOnMainSync(PlaybackDiagnostics::stop);
+            report.delete();
+        }
+    }
+    private void openDiagnostics() throws Exception {
+        tap(child,"Opcje odtwarzania");
+        AlertDialog options=(AlertDialog)field(child,"androidOptions");
+        ListView list=options.getListView();
+        instrument().runOnMainSync(() -> list.setSelection(list.getCount()-1));
+        waitFor("Diagnostic option missing",() -> find(options.getWindow().getDecorView(),PlaybackDiagnosticActions.LABEL)!=null);
+        tap(find(options.getWindow().getDecorView(),PlaybackDiagnosticActions.LABEL));
+    }
     private void selectBouquet(String name,String searchText) throws Exception {
         tap((View)field(home,"androidCategories")); AlertDialog dialog=(AlertDialog)field(home,"androidBouquetsDialog"); dialogFits(home,dialog);
         EditText search=dialog.getWindow().getDecorView().findViewWithTag("android-bouquet-search");

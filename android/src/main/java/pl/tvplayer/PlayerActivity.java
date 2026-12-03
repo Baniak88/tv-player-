@@ -240,7 +240,7 @@ public class PlayerActivity extends Activity {
         DisplaySettings.pad(toolbar,side,dp(16),side,dp(12)); View controller=view.findViewById(androidx.media3.ui.R.id.exo_controller); if(controller!=null) DisplaySettings.pad(controller,side,dp(16),side,dp(16));
         if(liveInfo!=null) DisplaySettings.pad(liveInfo,side,dp(12),side,dp(12));
     }
-    @Override public void onConfigurationChanged(Configuration config) { super.onConfigurationChanged(config); androidPlayerPadding(); if(!isInPictureInPictureMode()) { updateFullscreen(); revealLiveControls(); } AndroidLayout.fitDialog(this,androidOptions); }
+    @Override public void onConfigurationChanged(Configuration config) { super.onConfigurationChanged(config); PlaybackDiagnosticActions.recordDisplay(this); androidPlayerPadding(); if(!isInPictureInPictureMode()) { updateFullscreen(); revealLiveControls(); } AndroidLayout.fitDialog(this,androidOptions); }
     private void showOptions() {
         List<String> labels=new ArrayList<>(Arrays.asList("Ścieżka audio","Napisy","Odtwórz od początku","Obraz w obrazie (PiP)"));
         // First and easiest to reach: reopen the channel when the picture or sound misbehaves, without leaving it.
@@ -249,8 +249,13 @@ public class PlayerActivity extends Activity {
         labels.add("Cofnij o 30 sekund");
         if(adjustments!=null) labels.add("Głośność i jasność");
         labels.add("Połączenie internetowe");
+        labels.add(PlaybackDiagnosticActions.LABEL);
         if(television) labels.add("Zgodność dźwięku");
         android.content.DialogInterface.OnClickListener choose=(d,index) -> {
+            if(labels.get(index).equals(PlaybackDiagnosticActions.LABEL)) {
+                PlaybackDiagnosticActions.show(this,() -> { if(recovery!=null) recovery.diagnosticSample(); });
+                return;
+            }
             if(labels.get(index).equals("Odśwież obraz")) { reloadPlayback(); return; }
             final int i=index-shift;
             if(labels.get(index).equals("Zgodność dźwięku")) { chooseAudioOutput(); return; }
@@ -334,6 +339,7 @@ public class PlayerActivity extends Activity {
         switch(label) {
             case "Odśwież obraz": return "↻"; case "Ścieżka audio": return "♪"; case "Napisy": return "CC"; case "Odtwórz od początku": return "⟲"; case "Obraz w obrazie (PiP)": return "▣";
             case "Program TV i archiwum": return "☰"; case "Nagraj kanał do pliku": return "●"; case "Zatrzymaj nagrywanie": return "■";
+            case PlaybackDiagnosticActions.LABEL: return "≡";
             case "Cofnij o 30 sekund": return "30"; case "Głośność i jasność": return "☀"; case "Połączenie internetowe": return "⇅"; default: return "•";
         }
     }
@@ -392,6 +398,7 @@ public class PlayerActivity extends Activity {
     }
     @Override protected void onActivityResult(int request,int result,android.content.Intent data) {
         super.onActivityResult(request,result,data);
+        if(PlaybackDiagnosticActions.handleResult(this,request,result,data)) return;
         if(request==RECORD_FILE && result==RESULT_OK && data!=null && data.getData()!=null) {
             try {
                 android.content.Intent service=new android.content.Intent(this,RecordingService.class).setData(data.getData())
