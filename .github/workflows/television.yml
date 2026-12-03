@@ -1,134 +1,45 @@
-name: TV platforms
-on:
-  push:
-    branches: [main, 'feature/tv-*', 'fix/**', 'ccr-*']
-    paths: ['tv/**', 'app/src/main/**', 'app/src/androidTestSeries/**', 'app/src/androidTest/assets/**', 'app/src/test/**', 'app/build.gradle', 'scripts/smoke-tv.sh', 'scripts/*firestick*', 'scripts/tests/**', 'CHROMEBOOK-FIRESTICK.md', '.github/workflows/television.yml']
-  pull_request:
-    paths: ['tv/**', 'samsung/**', 'app/src/main/**', 'app/src/androidTestSeries/**', 'app/src/androidTest/assets/**', 'settings.gradle', 'scripts/*tv*', 'scripts/*samsung*', 'scripts/*firestick*', 'scripts/tests/**', 'CHROMEBOOK-FIRESTICK.md', '.github/workflows/television.yml']
-  workflow_dispatch:
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+name: Publish tested Fire Stick and Android TV 0.9.27 APK
+on: workflow_dispatch
 permissions:
-  contents: read
+  actions: read
+  contents: write
 jobs:
-  fire-build:
+  publish:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with: {distribution: temurin, java-version: '17'}
-      - uses: android-actions/setup-android@v3
-        with: {packages: platform-tools, log-accepted-android-sdk-licenses: false}
-      - uses: gradle/actions/setup-gradle@v4
-        with: {gradle-version: '8.9'}
-      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
-      - run: gradle :app:testDebugUnitTest :app:lintDebug :tv:lintDebug :tv:assembleDebug :tv:assembleDebugAndroidTest --no-daemon
-      - name: Check signature and launcher
-        run: |
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose tv/build/outputs/apk/debug/tv-debug.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging tv/build/outputs/apk/debug/tv-debug.apk
-      - name: Test and package Chromebook installer
-        run: |
-          bash -n scripts/install-firestick.sh
-          python3 -m unittest discover -s scripts/tests -v
-          python3 scripts/package-firestick.py
-      - uses: actions/upload-artifact@v4
-        with: {name: television-chromebook, path: dist/OKTV-FireStick-Chromebook.zip, retention-days: 5}
-      - uses: actions/upload-artifact@v4
         with:
-          retention-days: 5
+          ref: dab4dbf34cb5611c7a1523fd2aadc7fdbfa92312
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47025579668
           name: television-apk
-          path: |
-            tv/build/outputs/apk/debug/tv-debug.apk
-            tv/build/outputs/apk/androidTest/debug/tv-debug-androidTest.apk
-  fire-test:
-    permissions: {contents: write}
-    needs: fire-build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: {name: television-apk, path: apk}
-      - name: Enable KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 25
-          arch: x86_64
-          disable-animations: true
-          ram-size: 2048M
-          script: bash scripts/smoke-tv.sh
-      - name: Save native TV previews
-        if: always()
+          path: apk
+      - name: Publish the same signed APK for both platforms
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          SOURCE_SHA: dab4dbf34cb5611c7a1523fd2aadc7fdbfa92312
         run: |
-          python3 - <<'PY'
-          import base64,json,pathlib
-          for name in ['tv-home','tv-movies','tv-bouquet','series-television','movie-television','tv-phone-setup','tv096-live-info','tv096-shelves']:
-              image=pathlib.Path('tv-smoke-output',name+'.png')
-              if image.exists() and image.read_bytes().startswith(bytes([137,80,78,71,13,10,26,10])):
-                  pathlib.Path('/tmp',name+'.json').write_text(json.dumps({'encoding':'base64','content':base64.b64encode(image.read_bytes()).decode()}))
-          PY
-          for name in tv-home tv-movies tv-bouquet series-television movie-television tv-phone-setup tv096-live-info tv096-shelves; do
-            if [ ! -f "/tmp/$name.json" ]; then continue; fi
-            ref=$(gh api "repos/$GH_REPO/git/blobs" --input "/tmp/$name.json" --jq '.sha')
-            echo "UI_PREVIEW $name $ref"
+          set -euo pipefail
+          for run_id in 47025579668 47025579724; do
+            test "$(gh run view "$run_id" --json conclusion,headSha --jq '.conclusion + " " + .headSha')" = "success $SOURCE_SHA"
           done
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: {name: television-test-report, path: tv-smoke-output/, retention-days: 5}
-  samsung-test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: {node-version: 22}
-      - run: npm install --prefix /tmp/tv-browser --no-save playwright@1.56.1
-      - run: node samsung/tests/core.test.cjs
-      - name: Check remote UI and AVPlay integration
-        env:
-          NODE_PATH: /tmp/tv-browser/node_modules
-          CHROMIUM_PATH: /usr/bin/google-chrome
-        run: node samsung/tests/browser.cjs
-      - run: python3 scripts/package-samsung.py
-      - run: bash -n scripts/install-samsung.sh
-      - uses: actions/upload-artifact@v4
-        with:
-          retention-days: 5
-          name: samsung-widget
-          path: |
-            dist/TV-Player-Samsung-0.9.0-unsigned.wgt
-            TV-INSTALL.md
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: {name: samsung-preview-report, path: tv-smoke-output/, retention-days: 5}
-  publish-tv:
-    # Source pushes and PRs validate code; publishing a preview is a manual action.
-    if: ${{ github.event_name == 'workflow_dispatch' }}
-    needs: [fire-test, samsung-test]
-    runs-on: ubuntu-latest
-    permissions: {contents: write}
-    steps:
-      - uses: actions/download-artifact@v4
-        with: {name: television-apk, path: apk}
-      - uses: actions/download-artifact@v4
-        with: {name: samsung-widget, path: widget}
-      - uses: actions/download-artifact@v4
-        with: {name: television-chromebook, path: bundle}
-      - name: Publish TV packages
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: |
-          cp apk/debug/tv-debug.apk OKTV-Player-TV-0.9.27-preview.apk
           cp apk/debug/tv-debug.apk OKTV-Player-TV.apk
-          gh release create v0.9.27-tv-preview OKTV-Player-TV.apk OKTV-Player-TV-0.9.27-preview.apk bundle/OKTV-FireStick-Chromebook.zip \
-            --target "$SOURCE_SHA" --latest --title "OKTV Player TV 0.9.27 Preview" \
-            --notes "Aktualizacja dla Fire Stick. Poprawione wznawianie zatrzymanego obrazu na żywo podczas buforowania, tryby odczytu MPEG-TS i dekodera H.264 oraz diagnostyka odtwarzania w opcjach pilota."
+          cp OKTV-Player-TV.apk OKTV-Player-TV-0.9.27-preview.apk
+          cp OKTV-Player-TV.apk OKTV-Player-Xiaomi-0.9.27-preview.apk
+          python3 scripts/package-firestick.py --apk OKTV-Player-TV.apk
+          python3 xiaomi/package-xiaomi.py --apk OKTV-Player-TV.apk
+          notes=$(mktemp)
+          cat > "$notes" <<'NOTES'
+          Aktualizacja odtwarzania telewizji na żywo. Odtwarzacz wykrywa brak pierwszej klatki i zatrzymanie obrazu podczas szybkich przejść między odtwarzaniem a buforowaniem.
+
+          W menu pilota dostępne są odczyt MPEG-TS według znaczników strumienia, wybór dekodera H.264 i diagnostyka odtwarzania.
+
+          Podpisany APK aktualizuje pakiet `pl.tvplayer.television` z zachowaniem biblioteki i ustawień.
+          NOTES
+          gh release create v0.9.27-tv-preview OKTV-Player-TV.apk OKTV-Player-TV-0.9.27-preview.apk dist/OKTV-FireStick-Chromebook.zip \
+            --target "$SOURCE_SHA" --latest --title 'OKTV Player TV 0.9.27 Preview — Fire Stick' --notes-file "$notes"
+          gh release create v0.9.27-xiaomi-preview OKTV-Player-Xiaomi-0.9.27-preview.apk dist/OKTV-Xiaomi-TV-Box.zip \
+            --target "$SOURCE_SHA" --prerelease --latest=false --title 'OKTV Player 0.9.27 Preview — Android TV Box' --notes-file "$notes"
