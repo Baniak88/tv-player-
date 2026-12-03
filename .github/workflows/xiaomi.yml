@@ -83,6 +83,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           SOURCE_SHA: ${{ github.sha }}
         run: |
-          cp apk/debug/tv-debug.apk OKTV-Player-Xiaomi-0.9.26-preview.apk
-          gh release view v0.9.26-xiaomi-preview >/dev/null 2>&1 || gh release create v0.9.26-xiaomi-preview --target "$SOURCE_SHA" --prerelease --title "OKTV Player 0.9.26 Preview — Xiaomi TV Box S" --notes "Wersja dla Xiaomi TV Box S 3. gen (MiTV-AFMU0, Google TV / Android 14). Te same funkcje co na Fire Sticku. Instalacja z pendrive'a: skopiuj APK, zainstaluj menedżerem plików na boxie. Instalacja przez ADB: OKTV-Xiaomi-TV-Box.zip. Instrukcja w paczce (CZYTAJ-XIAOMI.md)."
-          gh release upload --clobber v0.9.26-xiaomi-preview OKTV-Player-Xiaomi-0.9.26-preview.apk bundle/OKTV-Xiaomi-TV-Box.zip
+          cp apk/debug/tv-debug.apk OKTV-Player-Xiaomi-0.9.27-preview.apk
+          gh release create v0.9.27-xiaomi-preview OKTV-Player-Xiaomi-0.9.27-preview.apk bundle/OKTV-Xiaomi-TV-Box.zip \
+            --target "$SOURCE_SHA" --prerelease --latest=false --title "OKTV Player 0.9.27 Preview — Android TV Box" \
+            --notes "Aktualizacja dla Android TV i Google TV, w tym Xiaomi TV Box S. Poprawione wznawianie obrazu na żywo podczas buforowania oraz tryby odczytu MPEG-TS, dekodera H.264 i diagnostyki w opcjach pilota."

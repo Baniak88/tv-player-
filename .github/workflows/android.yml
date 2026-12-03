@@ -22,10 +22,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: {gradle-version: '8.9'}
       - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
-      - name: Keep original Fire Stick sources unchanged
-        run: bash scripts/verify-firestick-base.sh
       - name: Build the responsive Android port
         run: gradle :app:testDebugUnitTest :android:lintDebug :android:assembleDebug :android:assembleDebugAndroidTest --no-daemon
+      - name: Verify Android build leaves shared TV sources untouched
+        run: bash scripts/verify-firestick-base.sh
       - name: Verify Android package, signature and TV launcher
         run: |
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs android/build/outputs/apk/debug/android-debug.apk

@@ -80,7 +80,7 @@ final class PlaybackDiagnostics implements AnalyticsListener {
             +" manufacturer="+deviceLabel(Build.MANUFACTURER)+" model="+deviceLabel(Build.MODEL)
             +" android="+deviceLabel(Build.VERSION.RELEASE)+" sdk="+Build.VERSION.SDK_INT
             +"\ntimestamps=milliseconds_since_capture_start entries="+lines.size()
-            +"\n"+String.join("\n",lines)+"\n";
+            +"\n"+android.text.TextUtils.join("\n",lines)+"\n";
     }
 
     private static String deviceLabel(String value) {

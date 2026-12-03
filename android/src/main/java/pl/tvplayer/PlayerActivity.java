@@ -251,7 +251,7 @@ public class PlayerActivity extends Activity {
         labels.add("Połączenie internetowe");
         if(!onDemand) {
             labels.add(PlaybackVideo.LABEL);
-            labels.add(PlaybackNetwork.TS_LABEL);
+            labels.add(PlaybackTs.TS_LABEL);
         }
         labels.add(PlaybackDiagnosticActions.LABEL);
         if(television) labels.add("Zgodność dźwięku");
@@ -264,7 +264,7 @@ public class PlayerActivity extends Activity {
             final int i=index-shift;
             if(labels.get(index).equals("Zgodność dźwięku")) { chooseAudioOutput(); return; }
             if(labels.get(index).equals(PlaybackVideo.LABEL)) { PlaybackVideo.choose(this,this::restartWithCurrentSettings); return; }
-            if(labels.get(index).equals(PlaybackNetwork.TS_LABEL)) { PlaybackNetwork.chooseTsReading(this,this::restartWithCurrentSettings); return; }
+            if(labels.get(index).equals(PlaybackTs.TS_LABEL)) { PlaybackTs.chooseTsReading(this,this::restartWithCurrentSettings); return; }
             if(labels.get(index).equals("Połączenie internetowe")) { PlaybackSettings.choose(this,this::restartWithCurrentSettings); return; }
             if(labels.get(index).equals("Głośność i jasność")) { adjustments.showDialog(); return; }
             if(labels.get(index).equals("Cofnij o 30 sekund")) {
@@ -357,7 +357,7 @@ public class PlayerActivity extends Activity {
             case "Program TV i archiwum": return "☰"; case "Nagraj kanał do pliku": return "●"; case "Zatrzymaj nagrywanie": return "■";
             case PlaybackDiagnosticActions.LABEL: return "≡";
             case PlaybackVideo.LABEL: return "▶";
-            case PlaybackNetwork.TS_LABEL: return "TS";
+            case PlaybackTs.TS_LABEL: return "TS";
             case "Cofnij o 30 sekund": return "30"; case "Głośność i jasność": return "☀"; case "Połączenie internetowe": return "⇅"; default: return "•";
         }
     }
@@ -368,7 +368,7 @@ public class PlayerActivity extends Activity {
             case "Obraz w obrazie (PiP)": return "Oglądaj w małym oknie"; case "Program TV i archiwum": return "EPG i oglądanie od początku";
             case "Głośność i jasność": return "Suwaki dla tego odtwarzania"; case "Połączenie internetowe": return PlaybackSettings.weakInternet(this)?"Teraz: słabszy internet":"Teraz: standard";
             case PlaybackVideo.LABEL: return PlaybackVideo.prefersSoftware(this)?"Teraz: programowy":"Teraz: automatyczny";
-            case PlaybackNetwork.TS_LABEL: return PlaybackNetwork.usesTsDelimiters(this)?"Teraz: znaczniki strumienia":"Teraz: dotychczasowy";
+            case PlaybackTs.TS_LABEL: return PlaybackTs.usesTsDelimiters(this)?"Teraz: znaczniki strumienia":"Teraz: dotychczasowy";
             default: return "";
         }
     }

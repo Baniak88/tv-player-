@@ -2,7 +2,7 @@
 
 Oryginalny **Fire Stick 0.9.16** i jego bezpośredni **port Android 0.9.22**. Android zachowuje styl Fire Sticka, dostosowując ekrany TV, filmów i seriali do pionu i poziomu. Strzałki kanałów chowają się po 5 sekundach i wracają po dotknięciu obrazu. [Przywrócenie Fire Sticka i instalacja portu na Androidzie](ANDROID-FIRESTICK.md). Błędne wydanie Android 1.1.8 ze starym ekranem telefonu zostało wycofane.
 
-Wersja TV: **OKTV Player TV 0.9.26-preview**, Android: **0.9.32**. [Prosta instalacja z terminala Chromebooka na Fire Stick](CHROMEBOOK-FIRESTICK.md). [Xiaomi TV Box S 3. gen (Google TV, Android 14)](xiaomi/README.md). [Pozostałe sposoby instalacji na TV](TV-INSTALL.md).
+Wersja TV: **OKTV Player TV 0.9.27-preview**, Android: **0.9.38**. [Prosta instalacja z terminala Chromebooka na Fire Stick](CHROMEBOOK-FIRESTICK.md). [Xiaomi TV Box S 3. gen (Google TV, Android 14)](xiaomi/README.md). [Pozostałe sposoby instalacji na TV](TV-INSTALL.md).
 
 [Nowy interfejs TV i powrót do bukietu 0.9.6](OKTV-TV-0.9.6.md). [Zmiany katalogu TV 0.9.5](OKTV-TV-0.9.5.md). [Raport testów 0.9.5](TEST-TV-0.9.5.md). [Poprzedni raport testów 0.9.4](TEST-TV-0.9.4.md).
 
@@ -33,7 +33,7 @@ Wymagane: JDK 17, Gradle 8.9, Android SDK 35, Build Tools 35.0.0. Otwórz projek
 gradle :app:testDebugUnitTest :android:lintDebug :android:assembleDebug :android:assembleDebugAndroidTest
 ```
 
-Wynik portu: `android/build/outputs/apk/debug/android-debug.apk`. Moduł `:android` zachowuje styl TV, z osobnym manifestem oraz wariantami ekranów i połączeń dla telefonu. Odtwarzanie obsługuje przekierowania HTTP/HTTPS i pokazuje konkretne kody błędów dostawcy. `bash scripts/verify-firestick-base.sh` potwierdza niezmieniony kod oryginalnego Fire Sticka. Historyczny moduł `:app` nie jest publikowany jako ten port.
+Wynik portu: `android/build/outputs/apk/debug/android-debug.apk`. Moduł `:android` zachowuje styl TV, z osobnym manifestem oraz wariantami ekranów i połączeń dla telefonu. Odtwarzanie obsługuje przekierowania HTTP/HTTPS i pokazuje konkretne kody błędów dostawcy. `bash scripts/verify-firestick-base.sh` sprawdza, czy budowanie Androida nie nadpisuje współdzielonych źródeł TV. Historyczny moduł `:app` nie jest publikowany jako ten port.
 
 ## Prywatność i połączenia
 

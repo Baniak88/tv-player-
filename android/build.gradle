@@ -34,7 +34,7 @@ android {
     }
     compileOptions { coreLibraryDesugaringEnabled true; sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
-def androidVariants = ['TvActivity','TvShelfView','MovieActivity','SeriesActivity','PlayerActivity','TvLiveInfoBar','PlaybackNetwork','PlaybackRecovery','PlaybackSettings','PlaybackAudio'].collect { "pl/tvplayer/${it}.java" }
+def androidVariants = ['TvActivity','TvShelfView','MovieActivity','SeriesActivity','PlayerActivity','TvLiveInfoBar','PlaybackNetwork','PlaybackSettings'].collect { "pl/tvplayer/${it}.java" }
 def sharedOutput = file("$buildDir/generated/androidSharedJava")
 def sharedSources = tasks.register('syncAndroidSharedSources', Sync) {
     from(rootProject.file('tv/src/main/java')) { exclude androidVariants }

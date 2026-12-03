@@ -45,7 +45,7 @@ Suma APK znajduje się w `SHA256SUMS-Android.txt` w tym samym wydaniu. Filmy, se
 - `:tv` to oryginalny Fire Stick 0.9.16. Jego kod i konfiguracja pozostają identyczne z oryginalnym wydaniem.
 - `:android` używa wspólnej bazy oraz własnego manifestu i wariantów ekranów/transportu dla telefonu. Zmiany są w module `android/`; oryginalne pliki TV pozostają niezmienione. Szczegóły: [android/README.md](android/README.md).
 - `:app` pozostaje historycznym modułem telefonu; nie jest źródłem publikowanego portu.
-- `bash scripts/verify-firestick-base.sh` sprawdza brak zmian w `tv/` i współdzielonych źródłach odtwarzacza względem oryginalnego wydania.
+- `bash scripts/verify-firestick-base.sh` sprawdza, czy budowanie Androida nie nadpisuje `tv/` i współdzielonych źródeł odtwarzacza.
 
 ```bash
 gradle :app:testDebugUnitTest :android:lintDebug :android:assembleDebug :android:assembleDebugAndroidTest

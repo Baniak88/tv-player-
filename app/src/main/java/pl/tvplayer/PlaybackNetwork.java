@@ -15,6 +15,6 @@ final class PlaybackNetwork {
         DefaultDataSource.Factory upstream=new DefaultDataSource.Factory(context.getApplicationContext(),http);
         if(live==null) return new DefaultMediaSourceFactory(upstream,PlaybackExtractors.create()).setLoadErrorHandlingPolicy(new ProviderLoadErrorPolicy(true));
         GuideRepository guide=GuideRepository.get(context);
-        return new DefaultMediaSourceFactory(() -> new EitDataSource(upstream.createDataSource(),live,guide),PlaybackExtractors.create()).setLoadErrorHandlingPolicy(new ProviderLoadErrorPolicy());
+        return new DefaultMediaSourceFactory(() -> new EitDataSource(upstream.createDataSource(),live,guide),PlaybackTs.create(context,true)).setLoadErrorHandlingPolicy(new ProviderLoadErrorPolicy());
     }
 }

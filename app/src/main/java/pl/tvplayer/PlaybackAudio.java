@@ -5,6 +5,7 @@ import androidx.media3.common.*;
 import androidx.media3.common.audio.*;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.audio.*;
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector;
 
 /** A PCM path for televisions whose HDMI device advertises unusable encoded audio. */
 @androidx.annotation.OptIn(markerClass=androidx.media3.common.util.UnstableApi.class)
@@ -12,8 +13,11 @@ final class PlaybackAudio {
     static boolean pcm(Context context) { return context.getSharedPreferences("playback-audio",0).getBoolean("pcm",false); }
     static void pcm(Context context,boolean enabled) { context.getSharedPreferences("playback-audio",0).edit().putBoolean("pcm",enabled).apply(); }
     static DefaultRenderersFactory renderers(Context context) {
+        return renderers(context,true);
+    }
+    static DefaultRenderersFactory renderers(Context context,boolean live) {
         boolean pcm=pcm(context);
-        return new DefaultRenderersFactory(context) {
+        DefaultRenderersFactory factory=new DefaultRenderersFactory(context) {
             @Override protected AudioSink buildAudioSink(Context ctx,boolean floatOutput,boolean playbackParams) {
                 // Without Context, capabilities stay explicitly PCM instead of following an HDMI broadcast.
                 return pcm?new DefaultAudioSink.Builder().setAudioCapabilities(AudioCapabilities.DEFAULT_AUDIO_CAPABILITIES).setAudioProcessors(new AudioProcessor[]{mixer()}).build():super.buildAudioSink(ctx,floatOutput,playbackParams);
@@ -23,6 +27,11 @@ final class PlaybackAudio {
             // Fallback only: platform decoders stay first (AAC in TS needs them), and in PCM mode Dolby is not passed
             // through, so the FFmpeg renderer picks it up and outputs plain stereo.
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON);
+        if(live && PlaybackVideo.prefersSoftware(context)) {
+            factory.setMediaCodecSelector(PlaybackVideo.preferSoftwareAvc(MediaCodecSelector.DEFAULT));
+            PlaybackDiagnostics.softwareAvcRequested();
+        }
+        return factory;
     }
     static ChannelMixingAudioProcessor mixer() {
         ChannelMixingAudioProcessor mixer=new ChannelMixingAudioProcessor();

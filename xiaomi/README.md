@@ -1,6 +1,6 @@
 # OKTV Player na Xiaomi TV Box S (3. generacja)
 
-Wersja dla **Xiaomi TV Box S 3. gen., model `MiTV-AFMU0`, Google TV / Android TV 14**. To ta sama aplikacja co na Fire Sticku: identyczny APK **0.9.26-preview**, pakiet `pl.tvplayer.television`, podpis preview i wszystkie funkcje (TV z podglądem, filmy, seriale, EPG, ulubione, nagrywanie, dodawanie źródła przez telefon). Nic nie jest wycięte ani zmienione.
+Wersja dla **Xiaomi TV Box S 3. gen., model `MiTV-AFMU0`, Google TV / Android TV 14**. Używa tego samego kodu TV, identyfikatora i klucza podpisu co Fire Stick. APK **0.9.27-preview**, pakiet `pl.tvplayer.television`, podpis preview i wszystkie funkcje (TV z podglądem, filmy, seriale, EPG, ulubione, nagrywanie, dodawanie źródła przez telefon). Nic nie jest wycięte ani zmienione.
 
 Paczka `OKTV-Xiaomi-TV-Box.zip` zawiera APK, sumę SHA-256, instalator `install-xiaomi.sh` i tę instrukcję. Działa też na innych urządzeniach Android TV / Google TV 7.1+.
 
@@ -46,7 +46,7 @@ Potrzebny jest pendrive w formacie **FAT32 lub exFAT** (NTFS często nie jest od
 
 **Na komputerze:**
 
-1. Pobierz `OKTV-Player-TV-0.9.26-preview.apk` (z wydania na GitHubie, w przeglądarce zalogowanej do GitHuba) albo wypakuj `OKTV-Player-TV.apk` z paczki ZIP.
+1. Pobierz `OKTV-Player-TV-0.9.27-preview.apk` (z wydania na GitHubie, w przeglądarce zalogowanej do GitHuba) albo wypakuj `OKTV-Player-TV.apk` z paczki ZIP.
 2. Skopiuj plik APK na pendrive’a, najlepiej do głównego katalogu. Bezpiecznie odłącz pendrive’a.
 
 **Na Xiaomi TV Box (jednorazowo):**
@@ -89,4 +89,4 @@ python3 -m unittest discover -s xiaomi/tests -v
 python3 xiaomi/package-xiaomi.py
 ```
 
-ZIP powstaje w `dist/OKTV-Xiaomi-TV-Box.zip` i zawiera APK zbudowany z tego samego kodu co `OKTV-FireStick-Chromebook.zip`. Xiaomi ma osobny workflow (`.github/workflows/xiaomi.yml`), osobne testy i osobne wydanie `v0.9.26-xiaomi-preview`; nie wpływa na build, testy ani wydanie Fire Sticka.
+ZIP powstaje w `dist/OKTV-Xiaomi-TV-Box.zip` i zawiera APK zbudowany z tego samego kodu co `OKTV-FireStick-Chromebook.zip`. Xiaomi ma osobny workflow (`.github/workflows/xiaomi.yml`), osobne testy i osobne wydanie `v0.9.27-xiaomi-preview`; nie wpływa na build, testy ani wydanie Fire Sticka.

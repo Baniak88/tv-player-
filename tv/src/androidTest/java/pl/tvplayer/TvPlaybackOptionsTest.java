@@ -33,7 +33,39 @@ public class TvPlaybackOptionsTest {
         for(Tracks.Group group:player.getCurrentTracks().getGroups()) if(group.getType()==type) for(int i=0;i<group.length;i++) if(group.isTrackSelected(i) && language.equals(group.getTrackFormat(i).language)) return true;
         return false;
     }
-    @After public void cleanup() { close(archive); close(activity); context().getSharedPreferences("playback-network",0).edit().clear().commit(); }
+    @After public void cleanup() {
+        close(archive); close(activity);
+        context().getSharedPreferences("playback-network",0).edit().clear().commit();
+        context().getSharedPreferences("playback-video",0).edit().clear().commit();
+    }
+
+    @Test public void remoteCanSwitchLiveMpegTsReading() throws Exception {
+        byte[] stream=asset("live-controls.ts");
+        try(MockWebServer server=new MockWebServer()) {
+            server.setDispatcher(new Dispatcher() {
+                @Override public MockResponse dispatch(RecordedRequest request) {
+                    return new MockResponse().setHeader("Content-Type","video/mp2t").setBody(new okio.Buffer().write(stream));
+                }
+            });
+            server.start();
+            Intent live=new Intent(context(),PlayerActivity.class)
+                .putExtra("television",true).putExtra("url",server.url("/live.ts").toString())
+                .putExtra("name","Test MPEG-TS").putExtra("kind","tv")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            activity=(PlayerActivity)instrument().startActivitySync(live);
+            ExoPlayer original=player();
+            playerWait("Live video not ready",() -> original.getPlaybackState()==Player.STATE_READY);
+            waitFor("Player has no input focus",activity::hasWindowFocus);
+            key(KeyEvent.KEYCODE_MENU);
+            for(int i=0;i<14 && node(PlaybackTs.TS_LABEL)==null;i++) key(KeyEvent.KEYCODE_DPAD_DOWN);
+            click(PlaybackTs.TS_LABEL);
+            click("Według znaczników strumienia");
+            waitFor("MPEG-TS selection was not saved",() -> PlaybackTs.usesTsDelimiters(context()));
+            ExoPlayer replacement=player();
+            assertNotSame(original,replacement);
+            playerWait("Live video did not resume with stream delimiters",() -> replacement.getPlaybackState()==Player.STATE_READY);
+        }
+    }
     @Test public void realAudioSubtitlesSeekRestartAndBufferChangeWork() throws Exception {
         byte[] media=asset("multitrack.mkv");
         try(MockWebServer server=new MockWebServer()) {

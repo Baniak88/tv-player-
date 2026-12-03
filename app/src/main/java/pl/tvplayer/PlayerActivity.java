@@ -159,9 +159,9 @@ public class PlayerActivity extends Activity {
     }
     private void changeChannel(int offset) {
         if(onDemand || channelQueue==null || !resumed || isFinishing() || isDestroyed() || enteringPip || isInPictureInPictureMode()) return; Channel channel=channelQueue.move(offset); if(channel==null) return;
-        // One player: stop the old source before opening the next and retain the decoder/audio output.
+        // Stop the old source while keeping the player attached to its video surface.
         ExoPlayer reusable=player;
-        if(player!=null) { closeRecovery(); view.setPlayer(null); if(playbackListener!=null) player.removeListener(playbackListener); player.stop(); player=null; } stopStreamObservation();
+        if(player!=null) { closeRecovery(); if(playbackListener!=null) player.removeListener(playbackListener); player.stop(); player=null; } stopStreamObservation();
         url=channel.url(); position=0;
         getIntent().putExtra("url",url).putExtra("name",channel.name()).putExtra("kind","tv").putExtra("group",channel.group()).putExtra("logo",channel.logo()).putExtra("guide",channel.guideUrl()).putExtra("epgId",channel.epgId()).putExtra("days",channel.archiveDays()).putExtra("timezone",channel.timezone());
         title.setText(channel.name()); error.setVisibility(View.GONE); startPlayback(reusable); revealLiveControls();
@@ -215,7 +215,7 @@ public class PlayerActivity extends Activity {
         // Live TV taps are handled by the player view itself (toggle), exactly like films and series.
         return handled;
     }
-    @Override public void onConfigurationChanged(Configuration config) { super.onConfigurationChanged(config); if(!isInPictureInPictureMode()) { updateFullscreen(); revealLiveControls(); } }
+    @Override public void onConfigurationChanged(Configuration config) { super.onConfigurationChanged(config); PlaybackDiagnosticActions.recordDisplay(this); if(!isInPictureInPictureMode()) { updateFullscreen(); revealLiveControls(); } }
     private void showOptions() {
         List<String> labels=new ArrayList<>(Arrays.asList("Ścieżka audio","Napisy","Odtwórz od początku","Obraz w obrazie (PiP)"));
         // First and easiest to reach: reopen the channel when the picture or sound misbehaves, without leaving it.
@@ -225,17 +225,22 @@ public class PlayerActivity extends Activity {
         if(adjustments!=null) labels.add("Głośność i jasność");
         labels.add("Połączenie internetowe");
         if(television) labels.add("Zgodność dźwięku");
+        if(!onDemand) {
+            labels.add(PlaybackVideo.LABEL);
+            labels.add(PlaybackTs.TS_LABEL);
+        }
+        labels.add(PlaybackDiagnosticActions.LABEL);
         android.content.DialogInterface.OnClickListener choose=(d,index) -> {
             if(labels.get(index).equals("Odśwież obraz")) { reloadPlayback(); return; }
             final int i=index-shift;
             if(labels.get(index).equals("Zgodność dźwięku")) { chooseAudioOutput(); return; }
-            if(labels.get(index).equals("Połączenie internetowe")) { PlaybackSettings.choose(this,() -> {
-                boolean playing=player!=null && player.getPlayWhenReady();
-                TrackSelectionParameters selections=player==null?null:player.getTrackSelectionParameters();
-                if(player!=null && onDemand) position=player.getCurrentPosition();
-                if(player!=null) { closeRecovery(); view.setPlayer(null); player.release(); player=null; } stopStreamObservation(); error.setVisibility(View.GONE); startPlayback(); if(player!=null && !playing) player.pause();
-                if(player!=null && selections!=null) player.setTrackSelectionParameters(PlaybackSettings.tracks(this,selections));
-            }); return; }
+            if(labels.get(index).equals(PlaybackVideo.LABEL)) { PlaybackVideo.choose(this,this::restartWithCurrentSettings); return; }
+            if(labels.get(index).equals(PlaybackTs.TS_LABEL)) { PlaybackTs.chooseTsReading(this,this::restartWithCurrentSettings); return; }
+            if(labels.get(index).equals(PlaybackDiagnosticActions.LABEL)) {
+                PlaybackDiagnosticActions.show(this,() -> { if(recovery!=null) recovery.diagnosticSample(); });
+                return;
+            }
+            if(labels.get(index).equals("Połączenie internetowe")) { PlaybackSettings.choose(this,this::restartWithCurrentSettings); return; }
             if(labels.get(index).equals("Głośność i jasność")) { adjustments.showDialog(); return; }
             if(labels.get(index).equals("Cofnij o 30 sekund")) {
                 if(player!=null && player.isCurrentMediaItemSeekable()) player.seekTo(Math.max(0,player.getCurrentPosition()-30000));
@@ -274,6 +279,22 @@ public class PlayerActivity extends Activity {
         panel.setContentView(root); Ui.localize(root);
         if(panel.getWindow()!=null) { panel.getWindow().setLayout(-1,-1); panel.getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN); }
         panel.show(); list.requestFocus();
+    }
+    private void restartWithCurrentSettings() {
+        boolean playing=player!=null && player.getPlayWhenReady();
+        TrackSelectionParameters selections=player==null?null:player.getTrackSelectionParameters();
+        if(player!=null) {
+            if(onDemand) position=player.getCurrentPosition();
+            closeRecovery();
+            view.setPlayer(null);
+            player.release();
+            player=null;
+        }
+        stopStreamObservation();
+        error.setVisibility(View.GONE);
+        startPlayback();
+        if(player!=null && !playing) player.pause();
+        if(player!=null && selections!=null) player.setTrackSelectionParameters(PlaybackSettings.tracks(this,selections));
     }
     private void chooseAudioOutput() {
         boolean previous=PlaybackAudio.pcm(this);
@@ -326,6 +347,9 @@ public class PlayerActivity extends Activity {
         switch(label) {
             case "Odśwież obraz": return "↻"; case "Ścieżka audio": return "♪"; case "Napisy": return "CC"; case "Odtwórz od początku": return "⟲"; case "Obraz w obrazie (PiP)": return "▣";
             case "Program TV i archiwum": return "☰"; case "Nagraj kanał do pliku": return "●"; case "Zatrzymaj nagrywanie": return "■";
+            case PlaybackVideo.LABEL: return "▶";
+            case PlaybackTs.TS_LABEL: return "TS";
+            case PlaybackDiagnosticActions.LABEL: return "≡";
             case "Cofnij o 30 sekund": return "30"; case "Głośność i jasność": return "☀"; case "Połączenie internetowe": return "⇅"; default: return "•";
         }
     }
@@ -335,6 +359,8 @@ public class PlayerActivity extends Activity {
             case "Odtwórz od początku": return onDemand?"Zacznij od pierwszej minuty":"Program TV i powtórki";
             case "Obraz w obrazie (PiP)": return "Oglądaj w małym oknie"; case "Program TV i archiwum": return "EPG i oglądanie od początku";
             case "Głośność i jasność": return "Suwaki dla tego odtwarzania"; case "Połączenie internetowe": return PlaybackSettings.weakInternet(this)?"Teraz: słabszy internet":"Teraz: standard";
+            case PlaybackVideo.LABEL: return PlaybackVideo.prefersSoftware(this)?"Teraz: programowy":"Teraz: automatyczny";
+            case PlaybackTs.TS_LABEL: return PlaybackTs.usesTsDelimiters(this)?"Teraz: znaczniki strumienia":"Teraz: dotychczasowy";
             default: return "";
         }
     }
@@ -384,6 +410,7 @@ public class PlayerActivity extends Activity {
     }
     @Override protected void onActivityResult(int request,int result,android.content.Intent data) {
         super.onActivityResult(request,result,data);
+        if(PlaybackDiagnosticActions.handleResult(this,request,result,data)) return;
         if(request==RECORD_FILE && result==RESULT_OK && data!=null && data.getData()!=null) {
             try {
                 android.content.Intent service=new android.content.Intent(this,RecordingService.class).setData(data.getData())
@@ -405,7 +432,7 @@ public class PlayerActivity extends Activity {
         else if(transfer!=null) { player=transfer.player(); streamObserved=true; }
         else {
             android.content.Context playbackContext=!television && !onDemand?getApplicationContext():this;
-            ExoPlayer.Builder builder=new ExoPlayer.Builder(playbackContext,PlaybackAudio.renderers(this));
+            ExoPlayer.Builder builder=new ExoPlayer.Builder(playbackContext,PlaybackAudio.renderers(this,!onDemand));
             builder.setLoadControl(PlaybackSettings.loadControl(this));
             builder.setMediaSourceFactory(PlaybackNetwork.sources(this,onDemand?null:liveChannel()));
             if(television || !onDemand) builder.setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),true).setHandleAudioBecomingNoisy(true);
@@ -414,7 +441,8 @@ public class PlayerActivity extends Activity {
         }
         player.setTrackSelectionParameters(PlaybackSettings.tracks(this,player.getTrackSelectionParameters()));
         if(television) player.setTrackSelectionParameters(PlaybackAudio.tracks(this,player.getTrackSelectionParameters()));
-        final ExoPlayer current=player; view.setPlayer(!television && !onDemand?channelControls(player):player);
+        final ExoPlayer current=player;
+        if(reusable==null) view.setPlayer(!television && !onDemand?channelControls(player):player);
         if(!television && !onDemand) describeChannelButtons();
         playbackListener=new Player.Listener() {
             @Override public void onTracksChanged(Tracks tracks) { if(player==current && liveInfo!=null) liveInfo.audio(PlaybackAudio.description(tracks)); }
