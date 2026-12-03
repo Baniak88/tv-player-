@@ -66,4 +66,57 @@ public class PlaybackRecoveryTest {
             }
         });
     }
+    /** A player that keeps its audio clock running while the renderer stops producing frames after {@code freezeAfterMs}. */
+    private static final class Playing {
+        final long started=android.os.SystemClock.elapsedRealtime(); final long freezeAfterMs; final androidx.media3.exoplayer.DecoderCounters counters=new androidx.media3.exoplayer.DecoderCounters();
+        int prepares,stops; boolean slide;
+        Playing(long freezeAfterMs) { this.freezeAfterMs=freezeAfterMs; }
+        long elapsed() { return android.os.SystemClock.elapsedRealtime()-started; }
+        final ExoPlayer player=(ExoPlayer)Proxy.newProxyInstance(ExoPlayer.class.getClassLoader(),new Class[]{ExoPlayer.class},(proxy,method,args) -> {
+            switch(method.getName()) {
+                case "getPlayWhenReady": case "isPlaying": return true;
+                case "getPlaybackState": return Player.STATE_READY;
+                case "getPlaybackSuppressionReason": return Player.PLAYBACK_SUPPRESSION_REASON_NONE;
+                case "getPlayerError": return null;
+                case "getApplicationLooper": return Looper.getMainLooper();
+                case "getCurrentPosition": return elapsed();
+                case "getVideoFormat": return new Format.Builder().setSampleMimeType(MimeTypes.VIDEO_H264).build();
+                case "getSurfaceSize": return new androidx.media3.common.util.Size(1920,1080);
+                case "getVideoDecoderCounters":
+                    // 25 frames per second until the freeze; a radio slide only shows a new frame every few seconds.
+                    long time=Math.min(elapsed(),freezeAfterMs); counters.renderedOutputBufferCount=(int)(slide?time/3000:time*25/1000); return counters;
+                case "stop": stops++; return null;
+                case "prepare": prepares++; return null;
+                case "equals": return proxy==args[0];
+                case "hashCode": return System.identityHashCode(proxy);
+                default: return null;
+            }
+        });
+    }
+    @Test public void frozenPictureWithRunningSoundReopensTheStream() throws Exception {
+        Playing frozen=new Playing(4000),healthy=new Playing(Long.MAX_VALUE); PlaybackRecovery[] recovery=new PlaybackRecovery[2];
+        main(() -> { recovery[0]=new PlaybackRecovery(frozen.player,true,text -> {}); recovery[1]=new PlaybackRecovery(healthy.player,true,text -> {}); });
+        try { Thread.sleep(13000); main(() -> {
+            assertTrue("A frozen picture must be reopened without changing the channel",frozen.prepares>=1 && frozen.stops>=1);
+            assertEquals("A moving picture must not be restarted",0,healthy.prepares);
+        }); }
+        finally { main(() -> { recovery[0].close(); recovery[1].close(); }); }
+    }
+    @Test public void radioSlideIsNotRestarted() throws Exception {
+        Playing radio=new Playing(Long.MAX_VALUE); radio.slide=true; PlaybackRecovery[] recovery=new PlaybackRecovery[1];
+        main(() -> recovery[0]=new PlaybackRecovery(radio.player,true,text -> {}));
+        try { Thread.sleep(13000); main(() -> assertEquals(0,radio.prepares)); }
+        finally { main(recovery[0]::close); }
+    }
+    @Test public void liveRetriesStreamGlitchesButNotWrongCredentials() {
+        main(() -> {
+            assertTrue(PlaybackRecovery.recoverableLive(new PlaybackException("codec",null,PlaybackException.ERROR_CODE_DECODING_FAILED)));
+            assertTrue(PlaybackRecovery.recoverableLive(new PlaybackException("ts",null,PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED)));
+            for(int status:new int[]{401,403,404,458}) {
+                HttpDataSource.InvalidResponseCodeException cause=new HttpDataSource.InvalidResponseCodeException(status,"error",null,Collections.emptyMap(),new DataSpec(android.net.Uri.parse("https://example.com/live.ts")),new byte[0]);
+                assertEquals("HTTP "+status,status!=401,PlaybackRecovery.recoverableLive(new PlaybackException("http",cause,PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS)));
+            }
+            assertFalse(PlaybackRecovery.recoverableLive(new PlaybackException("drm",null,PlaybackException.ERROR_CODE_DRM_UNSPECIFIED)));
+        });
+    }
 }
