@@ -1,6 +1,6 @@
 # OKTV Player: instalacja z Chromebooka na Fire Stick
 
-Paczkę `OKTV-FireStick-Chromebook.zip` instalujesz bez kompilowania i bez logowania do GitHuba w terminalu. Zawiera APK **0.9.6-preview**, sumę SHA-256 oraz instalator. APK działa na **Fire OS 6 lub nowszym** i Android TV 7.1+. Nie działa na **Vega OS** ani starym Fire OS 5. Przed instalacją sprawdź model i system w ustawieniach Fire TV; sama nazwa „Fire Stick” nie oznacza zgodności.
+Paczkę `OKTV-FireStick-Chromebook.zip` instalujesz bez kompilowania i bez logowania do GitHuba w terminalu. Zawiera APK **0.9.27-preview**, sumę SHA-256 oraz instalator. APK działa na **Fire OS 6 lub nowszym** i Android TV 7.1+. Nie działa na **Vega OS** ani starym Fire OS 5. Przed instalacją sprawdź model i system w ustawieniach Fire TV; sama nazwa „Fire Stick” nie oznacza zgodności.
 
 ## 1. Przygotuj urządzenia
 
@@ -8,7 +8,7 @@ Paczkę `OKTV-FireStick-Chromebook.zip` instalujesz bez kompilowania i bez logow
 2. Na Fire TV otwórz **Ustawienia → Mój Fire TV → Opcje programistyczne → Debugowanie ADB: Włącz**. Jeśli opcji nie ma, wejdź w **Informacje** i naciśnij nazwę modelu siedem razy. Wróć o ekran.
 3. Odczytaj adres IPv4 w **Mój Fire TV → Informacje → Sieć**, np. `192.168.1.50`.
 4. Na Chromebooku włącz **Ustawienia → Deweloperzy → Środowisko programistyczne Linux** i otwórz aplikację **Terminal → Linux**. Nie trzeba włączać trybu deweloperskiego całego Chromebooka ani debugowania Androida na Chromebooku. Na urządzeniach szkolnych/firmowych Linux może być zablokowany przez administratora.
-5. Pobierz paczkę ZIP. W aplikacji **Pliki** przenieś ją z „Pobrane” do **Pliki Linuksa**, bez zmiany nazwy.
+5. Pobierz paczkę ZIP z wydania TV. [Paczka Chromebooka](https://github.com/Baniak88/tv-player-/releases/download/v0.9.27-tv-preview/OKTV-FireStick-Chromebook.zip) W aplikacji **Pliki** przenieś ją z „Pobrane” do **Pliki Linuksa**, bez zmiany nazwy.
 
 ## 2. Wklej do terminala Linux
 

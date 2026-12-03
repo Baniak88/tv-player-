@@ -8,7 +8,7 @@ Ten sam APK co na Fire Sticku, z osobnym instalatorem obsługującym Debugowanie
 
 ## Fire TV Stick 4K
 
-Użyj przygotowanego pliku **OKTV-Player-TV-0.9.6-preview.apk** lub paczki Chromebooka. Obsługiwane są Fire OS 6+ i Android TV 7.1+, w tym pierwsza generacja Sticka 4K. APK nie działa na Vega OS / 4K Select.
+Użyj przygotowanego pliku APK lub paczki Chromebooka. [OKTV Player TV 0.9.27 Preview](https://github.com/Baniak88/tv-player-/releases/download/v0.9.27-tv-preview/OKTV-Player-TV-0.9.27-preview.apk) Obsługiwane są Fire OS 6+ i Android TV 7.1+, w tym pierwsza generacja Sticka 4K. APK nie działa na Vega OS / 4K Select.
 
 1. Pobierz APK w przeglądarce zalogowanej do GitHuba. Repozytorium jest prywatne — otwarcie linku w niezalogowanym Downloaderze może pokazać 404.
 2. Prześlij plik na Fire TV. Włącz instalowanie aplikacji z używanego instalatora, następnie otwórz APK i zainstaluj TV Player.
@@ -22,7 +22,7 @@ Z komputera z Android platform-tools można użyć:
 
 ```sh
 adb connect ADRES_IP_FIRE_TV:5555
-adb -s ADRES_IP_FIRE_TV:5555 install -r OKTV-Player-TV-0.9.6-preview.apk
+adb -s ADRES_IP_FIRE_TV:5555 install -r OKTV-Player-TV-0.9.27-preview.apk
 ```
 
 Pilot: strzałki i OK wybierają pozycję. Menu lub przytrzymanie OK otwiera EPG i ulubione. Wstecz wraca. Odtwarzacz pozostaje poziomy i reaguje na przyciski multimedialne. TV pobiera się jako pierwsze; duże katalogi filmów i seriali dopiero po wybraniu sekcji. Wersja TV ma osobną, szyfrowaną bibliotekę, niezależną od aplikacji telefonu.

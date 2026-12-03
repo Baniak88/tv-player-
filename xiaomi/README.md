@@ -1,6 +1,6 @@
 # OKTV Player na Xiaomi TV Box S (3. generacja)
 
-Wersja dla **Xiaomi TV Box S 3. gen., model `MiTV-AFMU0`, Google TV / Android TV 14**. Używa tego samego kodu TV, identyfikatora i klucza podpisu co Fire Stick. APK **0.9.27-preview**, pakiet `pl.tvplayer.television`, podpis preview i wszystkie funkcje (TV z podglądem, filmy, seriale, EPG, ulubione, nagrywanie, dodawanie źródła przez telefon). Nic nie jest wycięte ani zmienione.
+Wersja dla **Xiaomi TV Box S 3. gen., model `MiTV-AFMU0`, Google TV / Android TV 14**. Używa tego samego kodu TV, identyfikatora i klucza podpisu co Fire Stick. Wersja **0.9.27-preview** instaluje się jako aktualizacja pakietu `pl.tvplayer.television`. [Pobierz APK](https://github.com/Baniak88/tv-player-/releases/download/v0.9.27-xiaomi-preview/OKTV-Player-Xiaomi-0.9.27-preview.apk)
 
 Paczka `OKTV-Xiaomi-TV-Box.zip` zawiera APK, sumę SHA-256, instalator `install-xiaomi.sh` i tę instrukcję. Działa też na innych urządzeniach Android TV / Google TV 7.1+.
 
@@ -46,7 +46,7 @@ Potrzebny jest pendrive w formacie **FAT32 lub exFAT** (NTFS często nie jest od
 
 **Na komputerze:**
 
-1. Pobierz `OKTV-Player-TV-0.9.27-preview.apk` (z wydania na GitHubie, w przeglądarce zalogowanej do GitHuba) albo wypakuj `OKTV-Player-TV.apk` z paczki ZIP.
+1. Pobierz `OKTV-Player-Xiaomi-0.9.27-preview.apk` (z wydania na GitHubie, w przeglądarce zalogowanej do GitHuba) albo wypakuj `OKTV-Player-TV.apk` z paczki ZIP.
 2. Skopiuj plik APK na pendrive’a, najlepiej do głównego katalogu. Bezpiecznie odłącz pendrive’a.
 
 **Na Xiaomi TV Box (jednorazowo):**
@@ -58,7 +58,7 @@ Potrzebny jest pendrive w formacie **FAT32 lub exFAT** (NTFS często nie jest od
 **Instalacja:**
 
 6. Włóż pendrive’a do portu USB z tyłu boxa. Jeśli pojawi się powiadomienie o pamięci USB, możesz je zamknąć.
-7. Otwórz menedżer plików, wejdź na pendrive (USB) i wybierz `OKTV-Player-TV…apk` → **Zainstaluj**. Jeśli system zapyta o zgodę dla menedżera plików, wybierz **Ustawienia → Zezwól**, wróć i wybierz plik ponownie.
+7. Otwórz menedżer plików, wejdź na pendrive (USB) i wybierz pobrany APK → **Zainstaluj**. Jeśli system zapyta o zgodę dla menedżera plików, wybierz **Ustawienia → Zezwól**, wróć i wybierz plik ponownie.
 8. Po „Aplikacja została zainstalowana” wybierz **Otwórz**. Później OKTV Player jest w **Aplikacje → Twoje aplikacje**.
 9. Możesz wyłączyć „Nieznane źródła” dla menedżera plików i wyjąć pendrive’a.
 
