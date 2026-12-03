@@ -10,10 +10,14 @@ import androidx.media3.common.Tracks;
 import androidx.media3.common.util.Size;
 import androidx.media3.exoplayer.DecoderCounters;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.mediacodec.MediaCodecInfo;
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import java.lang.reflect.Proxy;
 import java.util.Collections;
+import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.junit.Test;
@@ -24,6 +28,21 @@ import static org.junit.Assert.assertTrue;
 @androidx.annotation.OptIn(markerClass=androidx.media3.common.util.UnstableApi.class)
 @RunWith(AndroidJUnit4.class)
 public class AndroidLiveVideoRecoveryTest {
+    @Test public void softwarePreferenceOnlyReordersClearAvcAndKeepsHardwareFallback() throws Exception {
+        String avc=MimeTypes.VIDEO_H264;
+        MediaCodecInfo hardware=MediaCodecInfo.newInstance("c2.test.avc.decoder",avc,avc,null,true,false,true,false,false);
+        MediaCodecInfo software=MediaCodecInfo.newInstance("c2.android.avc.decoder",avc,avc,null,false,true,false,false,false);
+        List<MediaCodecInfo> platform=Arrays.asList(hardware,software);
+        MediaCodecSelector selector=PlaybackVideo.preferSoftwareAvc((mime,secure,tunneling) -> platform);
+        assertEquals(Arrays.asList(software,hardware),selector.getDecoderInfos(avc,false,false));
+        assertEquals(Arrays.asList(hardware,software),platform);
+        assertEquals(platform,selector.getDecoderInfos(MimeTypes.VIDEO_H265,false,false));
+        assertEquals(platform,selector.getDecoderInfos(avc,true,false));
+        assertEquals(platform,selector.getDecoderInfos(avc,false,true));
+        MediaCodecSelector hardwareOnly=PlaybackVideo.preferSoftwareAvc((mime,secure,tunneling) -> Collections.singletonList(hardware));
+        assertEquals(Collections.singletonList(hardware),hardwareOnly.getDecoderInfos(avc,false,false));
+    }
+
     @Test public void reopensLiveVideoWithNoFirstFrameButLeavesAudioOnlyAlone() throws Exception {
         LivePlayer black=new LivePlayer(true,new Size(1920,1080));
         LivePlayer audio=new LivePlayer(false,new Size(1920,1080));

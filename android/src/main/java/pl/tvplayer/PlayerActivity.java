@@ -249,6 +249,7 @@ public class PlayerActivity extends Activity {
         labels.add("Cofnij o 30 sekund");
         if(adjustments!=null) labels.add("Głośność i jasność");
         labels.add("Połączenie internetowe");
+        if(!onDemand) labels.add(PlaybackVideo.LABEL);
         labels.add(PlaybackDiagnosticActions.LABEL);
         if(television) labels.add("Zgodność dźwięku");
         android.content.DialogInterface.OnClickListener choose=(d,index) -> {
@@ -259,13 +260,8 @@ public class PlayerActivity extends Activity {
             if(labels.get(index).equals("Odśwież obraz")) { reloadPlayback(); return; }
             final int i=index-shift;
             if(labels.get(index).equals("Zgodność dźwięku")) { chooseAudioOutput(); return; }
-            if(labels.get(index).equals("Połączenie internetowe")) { PlaybackSettings.choose(this,() -> {
-                boolean playing=player!=null && player.getPlayWhenReady();
-                TrackSelectionParameters selections=player==null?null:player.getTrackSelectionParameters();
-                if(player!=null && onDemand) position=player.getCurrentPosition();
-                if(player!=null) { closeRecovery(); view.setPlayer(null); player.release(); player=null; } stopStreamObservation(); error.setVisibility(View.GONE); startPlayback(); if(player!=null && !playing) player.pause();
-                if(player!=null && selections!=null) player.setTrackSelectionParameters(PlaybackSettings.tracks(this,selections));
-            }); return; }
+            if(labels.get(index).equals(PlaybackVideo.LABEL)) { PlaybackVideo.choose(this,this::restartWithCurrentSettings); return; }
+            if(labels.get(index).equals("Połączenie internetowe")) { PlaybackSettings.choose(this,this::restartWithCurrentSettings); return; }
             if(labels.get(index).equals("Głośność i jasność")) { adjustments.showDialog(); return; }
             if(labels.get(index).equals("Cofnij o 30 sekund")) {
                 if(player!=null && player.isCurrentMediaItemSeekable()) player.seekTo(Math.max(0,player.getCurrentPosition()-30000));
@@ -287,6 +283,22 @@ public class PlayerActivity extends Activity {
         if(androidOptions!=null) androidOptions.dismiss();
         androidOptions=new Ui.Dialog(this).setTitle("Opcje odtwarzania").setAdapter(optionRows(labels),choose).setNegativeButton("Zamknij",null).create();
         androidOptions.show(); AndroidLayout.fitDialog(this,androidOptions);
+    }
+    private void restartWithCurrentSettings() {
+        boolean playing=player!=null && player.getPlayWhenReady();
+        TrackSelectionParameters selections=player==null?null:player.getTrackSelectionParameters();
+        if(player!=null) {
+            if(onDemand) position=player.getCurrentPosition();
+            closeRecovery();
+            view.setPlayer(null);
+            player.release();
+            player=null;
+        }
+        stopStreamObservation();
+        error.setVisibility(View.GONE);
+        startPlayback();
+        if(player!=null && !playing) player.pause();
+        if(player!=null && selections!=null) player.setTrackSelectionParameters(PlaybackSettings.tracks(this,selections));
     }
     private void chooseAudioOutput() {
         boolean previous=PlaybackAudio.pcm(this);
@@ -340,6 +352,7 @@ public class PlayerActivity extends Activity {
             case "Odśwież obraz": return "↻"; case "Ścieżka audio": return "♪"; case "Napisy": return "CC"; case "Odtwórz od początku": return "⟲"; case "Obraz w obrazie (PiP)": return "▣";
             case "Program TV i archiwum": return "☰"; case "Nagraj kanał do pliku": return "●"; case "Zatrzymaj nagrywanie": return "■";
             case PlaybackDiagnosticActions.LABEL: return "≡";
+            case PlaybackVideo.LABEL: return "▶";
             case "Cofnij o 30 sekund": return "30"; case "Głośność i jasność": return "☀"; case "Połączenie internetowe": return "⇅"; default: return "•";
         }
     }
@@ -349,6 +362,7 @@ public class PlayerActivity extends Activity {
             case "Odtwórz od początku": return onDemand?"Zacznij od pierwszej minuty":"Program TV i powtórki";
             case "Obraz w obrazie (PiP)": return "Oglądaj w małym oknie"; case "Program TV i archiwum": return "EPG i oglądanie od początku";
             case "Głośność i jasność": return "Suwaki dla tego odtwarzania"; case "Połączenie internetowe": return PlaybackSettings.weakInternet(this)?"Teraz: słabszy internet":"Teraz: standard";
+            case PlaybackVideo.LABEL: return PlaybackVideo.prefersSoftware(this)?"Teraz: programowy":"Teraz: automatyczny";
             default: return "";
         }
     }
@@ -420,7 +434,7 @@ public class PlayerActivity extends Activity {
         else if(transfer!=null) { player=transfer.player(); streamObserved=true; }
         else {
             android.content.Context playbackContext=!television && !onDemand?getApplicationContext():this;
-            ExoPlayer.Builder builder=new ExoPlayer.Builder(playbackContext,PlaybackAudio.renderers(this));
+            ExoPlayer.Builder builder=new ExoPlayer.Builder(playbackContext,PlaybackAudio.renderers(this,!onDemand));
             builder.setLoadControl(PlaybackSettings.loadControl(this,!onDemand));
             builder.setMediaSourceFactory(PlaybackNetwork.sources(this,onDemand?null:liveChannel()));
             if(television || !onDemand) builder.setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),true).setHandleAudioBecomingNoisy(true);
