@@ -68,7 +68,7 @@ public class PlaybackRecoveryTest {
     }
     /** A player that keeps its audio clock running while the renderer stops producing frames after {@code freezeAfterMs}. */
     private static final class Playing {
-        final long started=android.os.SystemClock.elapsedRealtime(); final long freezeAfterMs; final androidx.media3.exoplayer.DecoderCounters counters=new androidx.media3.exoplayer.DecoderCounters();
+        final long started=android.os.SystemClock.elapsedRealtime(); long freezeAfterMs; final androidx.media3.exoplayer.DecoderCounters counters=new androidx.media3.exoplayer.DecoderCounters();
         int prepares,stops; boolean slide;
         Playing(long freezeAfterMs) { this.freezeAfterMs=freezeAfterMs; }
         long elapsed() { return android.os.SystemClock.elapsedRealtime()-started; }
