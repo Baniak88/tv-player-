@@ -47,6 +47,10 @@ final class PlaybackDiagnostics implements AnalyticsListener {
     static boolean isCapturing() { return capturing; }
     static void softwareAvcRequested() { add("video_decoder_preference=software_avc"); }
 
+    static void tsReading(boolean delimiters) {
+        if(capturing) add("progressive_ts_reading="+(delimiters?"delimiters":"slice_headers_and_delimiters"));
+    }
+
     static boolean hasReport() { return !lines.isEmpty(); }
 
     static void start() {

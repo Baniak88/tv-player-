@@ -109,6 +109,42 @@ public class AndroidLiveVideoRecoveryTest {
         }
     }
 
+    @Test public void recoversVideoStuckOnTheFirstFrameOrBeforeIt() throws Exception {
+        LivePlayer frozen=new LivePlayer(true,new Size(1920,1080));
+        LivePlayer waiting=new LivePlayer(true,new Size(1920,1080));
+        LivePlayer slide=new LivePlayer(true,new Size(1920,1080));
+        main(() -> {
+            frozen.counters=new DecoderCounters();
+            frozen.counters.renderedOutputBufferCount=1;
+            frozen.feedingVideo=true;
+            frozen.start();
+            frozen.recovery.onRenderedFirstFrame();
+
+            waiting.counters=new DecoderCounters();
+            waiting.counters.queuedInputBufferCount=138;
+            waiting.buffering=true;
+            waiting.start();
+
+            slide.counters=new DecoderCounters();
+            slide.counters.renderedOutputBufferCount=1;
+            slide.counters.queuedInputBufferCount=1;
+            slide.start();
+        });
+        try {
+            assertTrue("Video receiving input should recover after its only frame",
+                frozen.reopened.await(13,TimeUnit.SECONDS));
+            assertTrue("Video with queued input should recover if the first frame never appears",
+                waiting.reopened.await(12,TimeUnit.SECONDS));
+            main(() -> assertEquals("A still slide should keep playing",0,slide.stops));
+        } finally {
+            main(() -> {
+                frozen.recovery.close();
+                waiting.recovery.close();
+                slide.recovery.close();
+            });
+        }
+    }
+
     private static void main(Runnable action) {
         InstrumentationRegistry.getInstrumentation().runOnMainSync(action);
     }
@@ -120,7 +156,7 @@ public class AndroidLiveVideoRecoveryTest {
         final CountDownLatch sampledBuffer=new CountDownLatch(11);
         int stops,seeks;
         long startTime,bufferedPosition;
-        boolean moving,buffering;
+        boolean moving,buffering,feedingVideo;
         DecoderCounters counters;
         PlaybackRecovery recovery;
 
@@ -143,6 +179,7 @@ public class AndroidLiveVideoRecoveryTest {
                         case "getCurrentTracks": return tracks;
                         case "getSurfaceSize": return surface;
                         case "getVideoDecoderCounters":
+                            if(feedingVideo) counters.queuedInputBufferCount+=100;
                             if(moving) {
                                 counters.renderedOutputBufferCount+=30;
                                 sampledMovingVideo.countDown();

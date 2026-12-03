@@ -55,6 +55,7 @@ final class PlaybackDiagnosticActions {
         if(!PlaybackDiagnostics.isCapturing()) return;
         Display display=activity.getWindow().getDecorView().getDisplay();
         if(display!=null) PlaybackDiagnostics.display(display.getRefreshRate(),display.getRotation(),PlaybackSettings.weakInternet(activity));
+        PlaybackDiagnostics.tsReading(PlaybackNetwork.usesTsDelimiters(activity));
     }
 
     private static void createReport(Activity activity) {

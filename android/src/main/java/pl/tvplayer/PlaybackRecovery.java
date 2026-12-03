@@ -27,6 +27,7 @@ final class PlaybackRecovery implements Player.Listener {
     private long lastPosition=-1,lastBufferedPosition=C.TIME_UNSET,lastMoved;
     private boolean playbackStarted;
     private long lastFrames=-1,framesMoved,positionAtFrames,videoHealthySince=C.TIME_UNSET;
+    private int inputAtFrames;
     private DecoderCounters sampledDecoder;
     private boolean videoFlowing,firstFrameRendered,videoFailureShown;
     private int videoRestarts;
@@ -36,6 +37,7 @@ final class PlaybackRecovery implements Player.Listener {
     private static final long STALL_MS=12000,LIVE_STALL_MS=8000,VIDEO_FROZEN_MS=5000,CHECK_MS=2000;
     private static final long LIVE_CHECK_MS=1000,LIVE_START_STALL_MS=15000,FIRST_FRAME_TIMEOUT_MS=8000,STABLE_PLAYBACK_MS=30000;
     private static final int MAX_ATTEMPTS=6,MAX_VIDEO_RESTARTS=2;
+    private static final int VIDEO_INPUTS_WITHOUT_OUTPUT=30;
     PlaybackRecovery(ExoPlayer player,boolean live,Consumer<String> notice) {
         this.player=player; this.live=live; this.notice=notice;
         stable=() -> { attempts=0; if(!live) videoRestarts=0; };
@@ -161,9 +163,12 @@ final class PlaybackRecovery implements Player.Listener {
                 long stallTimeout=live?(playbackStarted?LIVE_STALL_MS:LIVE_START_STALL_MS):STALL_MS;
                 if(now-lastMoved>=stallTimeout) { restart("playback_stall"); return; }
             }
-            if(state==Player.STATE_READY && player.isPlaying()) {
-                playbackStarted=true;
-                if(videoFrozen(now,position)) { restart("video_stall"); return; }
+            boolean playing=state==Player.STATE_READY && player.isPlaying();
+            if(playing) playbackStarted=true;
+            boolean startingLiveVideo=live && state==Player.STATE_BUFFERING && !playbackStarted;
+            if((playing || startingLiveVideo) && videoFrozen(now,position,playing)) {
+                restart("video_stall");
+                return;
             }
         }
         ui.postDelayed(stall,live?LIVE_CHECK_MS:CHECK_MS);
@@ -196,8 +201,8 @@ final class PlaybackRecovery implements Player.Listener {
         videoFlowing=false;
     }
 
-    /** The media clock advances while the active video output stops producing frames or never starts. */
-    private boolean videoFrozen(long now,long position) {
+    /** Detects a stalled video output while the media clock advances or the first frame is being prepared. */
+    private boolean videoFrozen(long now,long position,boolean playing) {
         DecoderCounters counters=player.getVideoDecoderCounters();
         Size surface=player.getSurfaceSize();
         if(surface.getWidth()==0 || surface.getHeight()==0) {
@@ -211,10 +216,17 @@ final class PlaybackRecovery implements Player.Listener {
         }
         if(counters!=null) counters.ensureUpdated();
         long frames=counters==null?0:counters.renderedOutputBufferCount;
+        int queued=counters==null?0:counters.queuedInputBufferCount;
+        boolean missingFirstFrame=live && frames==0 && !firstFrameRendered;
+        if(!playing && (!missingFirstFrame || queued==0)) {
+            resetVideoSample();
+            return false;
+        }
         if(sampledDecoder!=counters || lastFrames<0 || frames<lastFrames || position<positionAtFrames) {
             resetVideoSample();
             sampledDecoder=counters;
             lastFrames=frames;
+            inputAtFrames=queued;
             framesMoved=now;
             positionAtFrames=position;
             return false;
@@ -228,15 +240,18 @@ final class PlaybackRecovery implements Player.Listener {
                 notice.accept("");
             }
             lastFrames=frames;
+            inputAtFrames=queued;
             framesMoved=now;
             positionAtFrames=position;
             return false;
         }
         videoHealthySince=C.TIME_UNSET;
-        boolean missingFirstFrame=live && frames==0 && !firstFrameRendered;
-        if(!videoFlowing && !missingFirstFrame) return false;
-        long timeout=missingFirstFrame?FIRST_FRAME_TIMEOUT_MS:VIDEO_FROZEN_MS;
-        if(now-framesMoved<timeout || position-positionAtFrames<timeout-1000) return false;
+        boolean stillReceivingVideo=live && queued-inputAtFrames>=VIDEO_INPUTS_WITHOUT_OUTPUT;
+        if(!videoFlowing && !missingFirstFrame && !stillReceivingVideo) return false;
+        long timeout=FIRST_FRAME_TIMEOUT_MS;
+        if(!playing) timeout=LIVE_START_STALL_MS;
+        else if(videoFlowing && !missingFirstFrame) timeout=VIDEO_FROZEN_MS;
+        if(now-framesMoved<timeout || playing && position-positionAtFrames<timeout-1000) return false;
         if(videoRestarts>=MAX_VIDEO_RESTARTS) {
             if(live && !videoFailureShown) {
                 videoFailureShown=true;

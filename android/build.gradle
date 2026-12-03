@@ -7,8 +7,8 @@ android {
         applicationId 'pl.tvplayer.preview'
         minSdk 26
         targetSdk 35
-        versionCode 53
-        versionName '0.9.36-android'
+        versionCode 54
+        versionName '0.9.37-android'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
     signingConfigs {
