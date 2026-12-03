@@ -101,9 +101,11 @@ public class AndroidResponsiveTest extends AndroidFirestickTouchTest {
         opens(PlayerActivity.class.getName(),() -> tap(find(root(home),a.name())));
         java.io.File report=java.io.File.createTempFile("oktv-diagnostics-", ".txt",context().getCacheDir());
         android.content.Intent result=new android.content.Intent().setData(android.net.Uri.fromFile(report));
+        android.content.IntentFilter documentIntent=new android.content.IntentFilter(android.content.Intent.ACTION_CREATE_DOCUMENT);
+        documentIntent.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+        documentIntent.addDataType("text/plain");
         Instrumentation.ActivityMonitor picker=instrument().addMonitor(
-            new android.content.IntentFilter(android.content.Intent.ACTION_CREATE_DOCUMENT),
-            new Instrumentation.ActivityResult(Activity.RESULT_OK,result),true);
+            documentIntent,new Instrumentation.ActivityResult(Activity.RESULT_OK,result),true);
         try {
             openDiagnostics();
             click("Włącz zbieranie logów");
@@ -113,7 +115,7 @@ public class AndroidResponsiveTest extends AndroidFirestickTouchTest {
             openDiagnostics();
             click("Zapisz raport .txt");
             waitFor("Diagnostic report was not saved",() -> report.length()>0);
-            String content=java.nio.file.Files.readString(report.toPath());
+            String content=new String(java.nio.file.Files.readAllBytes(report.toPath()),java.nio.charset.StandardCharsets.UTF_8);
             assertTrue(content.contains("OKTV playback diagnostics v1"));
             assertTrue(content.contains("BLACK_WITH_AUDIO"));
             assertTrue(content.contains("sample state="));
