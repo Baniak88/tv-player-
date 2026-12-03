@@ -243,22 +243,26 @@ public class PlayerActivity extends Activity {
     @Override public void onConfigurationChanged(Configuration config) { super.onConfigurationChanged(config); androidPlayerPadding(); if(!isInPictureInPictureMode()) { updateFullscreen(); revealLiveControls(); } AndroidLayout.fitDialog(this,androidOptions); }
     private void showOptions() {
         List<String> labels=new ArrayList<>(Arrays.asList("Ścieżka audio","Napisy","Odtwórz od początku","Obraz w obrazie (PiP)"));
+        // First and easiest to reach: reopen the channel when the picture or sound misbehaves, without leaving it.
+        final int shift=onDemand?0:1; if(!onDemand) labels.add(0,"Odśwież obraz");
         if(!onDemand) { labels.add("Program TV i archiwum"); labels.add(RecordingService.active?"Zatrzymaj nagrywanie":"Nagraj kanał do pliku"); }
         labels.add("Cofnij o 30 sekund");
         if(adjustments!=null) labels.add("Głośność i jasność");
         labels.add("Połączenie internetowe");
         if(television) labels.add("Zgodność dźwięku");
-        android.content.DialogInterface.OnClickListener choose=(d,i) -> {
-            if(labels.get(i).equals("Zgodność dźwięku")) { chooseAudioOutput(); return; }
-            if(labels.get(i).equals("Połączenie internetowe")) { PlaybackSettings.choose(this,() -> {
+        android.content.DialogInterface.OnClickListener choose=(d,index) -> {
+            if(labels.get(index).equals("Odśwież obraz")) { reloadPlayback(); return; }
+            final int i=index-shift;
+            if(labels.get(index).equals("Zgodność dźwięku")) { chooseAudioOutput(); return; }
+            if(labels.get(index).equals("Połączenie internetowe")) { PlaybackSettings.choose(this,() -> {
                 boolean playing=player!=null && player.getPlayWhenReady();
                 TrackSelectionParameters selections=player==null?null:player.getTrackSelectionParameters();
                 if(player!=null && onDemand) position=player.getCurrentPosition();
                 if(player!=null) { closeRecovery(); view.setPlayer(null); player.release(); player=null; } stopStreamObservation(); error.setVisibility(View.GONE); startPlayback(); if(player!=null && !playing) player.pause();
                 if(player!=null && selections!=null) player.setTrackSelectionParameters(PlaybackSettings.tracks(this,selections));
             }); return; }
-            if(labels.get(i).equals("Głośność i jasność")) { adjustments.showDialog(); return; }
-            if(labels.get(i).equals("Cofnij o 30 sekund")) {
+            if(labels.get(index).equals("Głośność i jasność")) { adjustments.showDialog(); return; }
+            if(labels.get(index).equals("Cofnij o 30 sekund")) {
                 if(player!=null && player.isCurrentMediaItemSeekable()) player.seekTo(Math.max(0,player.getCurrentPosition()-30000));
                 else Toast.makeText(this,"Źródło nie udostępnia przewijania. Dla TV sprawdź archiwum w EPG.",Toast.LENGTH_LONG).show();
                 return;
@@ -319,16 +323,23 @@ public class PlayerActivity extends Activity {
             }
         };
     }
+    /** Reopens the current stream in place (same channel, live edge), like switching away and back but instantly. */
+    private void reloadPlayback() {
+        if(player==null) return;
+        error.setVisibility(View.GONE);
+        if(recovery!=null) recovery.retryNow(); else { player.stop(); if(!onDemand) player.seekToDefaultPosition(); player.prepare(); player.play(); }
+        Toast.makeText(this,"Odświeżam obraz…",Toast.LENGTH_SHORT).show();
+    }
     private static String optionIcon(String label) {
         switch(label) {
-            case "Ścieżka audio": return "♪"; case "Napisy": return "CC"; case "Odtwórz od początku": return "⟲"; case "Obraz w obrazie (PiP)": return "▣";
+            case "Odśwież obraz": return "↻"; case "Ścieżka audio": return "♪"; case "Napisy": return "CC"; case "Odtwórz od początku": return "⟲"; case "Obraz w obrazie (PiP)": return "▣";
             case "Program TV i archiwum": return "☰"; case "Nagraj kanał do pliku": return "●"; case "Zatrzymaj nagrywanie": return "■";
             case "Cofnij o 30 sekund": return "30"; case "Głośność i jasność": return "☀"; case "Połączenie internetowe": return "⇅"; default: return "•";
         }
     }
     private String optionHint(String label) {
         switch(label) {
-            case "Ścieżka audio": return "Język i lektor"; case "Napisy": return "Włącz, wyłącz lub zmień język";
+            case "Odśwież obraz": return "Gdy obraz stanie lub dźwięk się rozjedzie"; case "Ścieżka audio": return "Język i lektor"; case "Napisy": return "Włącz, wyłącz lub zmień język";
             case "Odtwórz od początku": return onDemand?"Zacznij od pierwszej minuty":"Program TV i powtórki";
             case "Obraz w obrazie (PiP)": return "Oglądaj w małym oknie"; case "Program TV i archiwum": return "EPG i oglądanie od początku";
             case "Głośność i jasność": return "Suwaki dla tego odtwarzania"; case "Połączenie internetowe": return PlaybackSettings.weakInternet(this)?"Teraz: słabszy internet":"Teraz: standard";
@@ -432,6 +443,7 @@ public class PlayerActivity extends Activity {
             @Override public void onTracksChanged(Tracks tracks) { if(player==current && liveInfo!=null) liveInfo.audio(PlaybackAudio.description(tracks)); }
             @Override public void onPlayerError(PlaybackException e) {
                 if(player!=current) return;
+                if(!onDemand && recovery!=null && recovery.handles(e)) return; // live TV reconnects silently
                 message.setText(AndroidPlaybackErrors.message(e));
                 androidRestart.setVisibility(onDemand && (AndroidPlaybackErrors.status(e)==416 || e.errorCode==PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE)?View.VISIBLE:View.GONE);
                 error.setVisibility(View.VISIBLE);

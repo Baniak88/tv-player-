@@ -8,8 +8,8 @@ android {
         applicationId 'pl.tvplayer.television'
         minSdk 25
         targetSdk 35
-        versionCode 26
-        versionName '0.9.25-preview'
+        versionCode 27
+        versionName '0.9.26-preview'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
     signingConfigs {

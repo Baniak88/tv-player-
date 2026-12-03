@@ -41,7 +41,7 @@ final class LivePreview {
             notice.setVisibility(notice.getText().length()==0?View.GONE:View.VISIBLE); updatePause();
         }
         @Override public void onPlayWhenReadyChanged(boolean ready,int reason) { updatePause(); }
-        @Override public void onPlayerError(PlaybackException error) { notice.setText(television?"Nie można odtworzyć podglądu. Wybierz kanał i spróbuj ponownie.":"Nie można odtworzyć podglądu. Dotknij kanału, aby ponowić."); notice.setVisibility(View.VISIBLE); }
+        @Override public void onPlayerError(PlaybackException error) { if(recovery!=null && recovery.handles(error)) return; notice.setText(television?"Nie można odtworzyć podglądu. Wybierz kanał i spróbuj ponownie.":"Nie można odtworzyć podglądu. Dotknij kanału, aby ponowić."); notice.setVisibility(View.VISIBLE); }
     };
     LivePreview(Activity activity,boolean wide,Bundle state,Consumer<Channel> fullscreen,Runnable selectionChanged) {
         this(activity,wide,state,fullscreen,selectionChanged,false);

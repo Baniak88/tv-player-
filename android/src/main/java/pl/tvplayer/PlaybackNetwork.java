@@ -15,6 +15,6 @@ final class PlaybackNetwork {
             GuideRepository guide = GuideRepository.get(context);
             media = () -> new EitDataSource(upstream.createDataSource(), live, guide);
         }
-        return new DefaultMediaSourceFactory(media).setLoadErrorHandlingPolicy(new AndroidLoadErrorPolicy());
+        return new DefaultMediaSourceFactory(media, PlaybackExtractors.create()).setLoadErrorHandlingPolicy(new AndroidLoadErrorPolicy());
     }
 }
