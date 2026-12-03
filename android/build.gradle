@@ -7,8 +7,8 @@ android {
         applicationId 'pl.tvplayer.preview'
         minSdk 26
         targetSdk 35
-        versionCode 49
-        versionName '0.9.32-android'
+        versionCode 50
+        versionName '0.9.33-android'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
     signingConfigs {
@@ -34,7 +34,7 @@ android {
     }
     compileOptions { coreLibraryDesugaringEnabled true; sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
-def androidVariants = ['TvActivity','TvShelfView','MovieActivity','SeriesActivity','PlayerActivity','TvLiveInfoBar','PlaybackNetwork'].collect { "pl/tvplayer/${it}.java" }
+def androidVariants = ['TvActivity','TvShelfView','MovieActivity','SeriesActivity','PlayerActivity','TvLiveInfoBar','PlaybackNetwork','PlaybackRecovery'].collect { "pl/tvplayer/${it}.java" }
 def sharedOutput = file("$buildDir/generated/androidSharedJava")
 def sharedSources = tasks.register('syncAndroidSharedSources', Sync) {
     from(rootProject.file('tv/src/main/java')) { exclude androidVariants }

@@ -17,7 +17,7 @@ adb install apk/androidTest/debug/android-debug-androidTest.apk
 adb shell am force-stop pl.tvplayer.preview
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
-adb shell am instrument -w -r -e class pl.tvplayer.PlaybackRecoveryTest,pl.tvplayer.PlaybackBandwidthTest,pl.tvplayer.StreamResumptionTest pl.tvplayer.preview.test/androidx.test.runner.AndroidJUnitRunner | tee android-tv-smoke-output/playback.txt
+adb shell am instrument -w -r -e class pl.tvplayer.PlaybackRecoveryTest,pl.tvplayer.AndroidLiveVideoRecoveryTest,pl.tvplayer.PlaybackBandwidthTest,pl.tvplayer.StreamResumptionTest pl.tvplayer.preview.test/androidx.test.runner.AndroidJUnitRunner | tee android-tv-smoke-output/playback.txt
 grep -q 'OK (11 tests)' android-tv-smoke-output/playback.txt
 adb shell am force-stop pl.tvplayer.preview
 # Configure the phone before its process starts, so the first touch test is not

@@ -1,0 +1,122 @@
+package pl.tvplayer;
+
+import android.os.SystemClock;
+import androidx.media3.common.C;
+import androidx.media3.common.Format;
+import androidx.media3.common.MimeTypes;
+import androidx.media3.common.Player;
+import androidx.media3.common.TrackGroup;
+import androidx.media3.common.Tracks;
+import androidx.media3.common.util.Size;
+import androidx.media3.exoplayer.DecoderCounters;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+import java.lang.reflect.Proxy;
+import java.util.Collections;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+@androidx.annotation.OptIn(markerClass=androidx.media3.common.util.UnstableApi.class)
+@RunWith(AndroidJUnit4.class)
+public class AndroidLiveVideoRecoveryTest {
+    @Test public void reopensLiveVideoWithNoFirstFrameButLeavesAudioOnlyAlone() throws Exception {
+        LivePlayer black=new LivePlayer(true,new Size(1920,1080));
+        LivePlayer audio=new LivePlayer(false,new Size(1920,1080));
+        LivePlayer detached=new LivePlayer(true,Size.ZERO);
+        main(() -> {
+            black.start();
+            audio.start();
+            detached.start();
+        });
+        try {
+            assertTrue("Selected video must recover even without decoder counters",
+                black.reopened.await(13,TimeUnit.SECONDS));
+            main(() -> {
+                assertEquals(1,black.stops);
+                assertEquals(1,black.seeks);
+                assertEquals(0,audio.stops);
+                assertEquals(0,detached.stops);
+            });
+        } finally {
+            main(() -> {
+                black.recovery.close();
+                audio.recovery.close();
+                detached.recovery.close();
+            });
+        }
+    }
+
+    @Test public void remembersMovingPictureAcrossBuffering() throws Exception {
+        LivePlayer video=new LivePlayer(true,new Size(1920,1080));
+        main(() -> {
+            video.counters=new DecoderCounters();
+            video.moving=true;
+            video.start();
+        });
+        try {
+            assertTrue(video.sampledMovingVideo.await(8,TimeUnit.SECONDS));
+            main(() -> {
+                video.moving=false;
+                video.recovery.onPlaybackStateChanged(Player.STATE_BUFFERING);
+                video.recovery.onPlaybackStateChanged(Player.STATE_READY);
+            });
+            assertTrue("The freeze must still be detected after buffering",
+                video.reopened.await(10,TimeUnit.SECONDS));
+            main(() -> assertEquals(1,video.stops));
+        } finally {
+            main(video.recovery::close);
+        }
+    }
+
+    private static void main(Runnable action) {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(action);
+    }
+
+    private static final class LivePlayer {
+        final ExoPlayer player;
+        final CountDownLatch reopened=new CountDownLatch(1);
+        final CountDownLatch sampledMovingVideo=new CountDownLatch(2);
+        int stops,seeks;
+        long startTime;
+        boolean moving;
+        DecoderCounters counters;
+        PlaybackRecovery recovery;
+
+        LivePlayer(boolean hasVideo,Size surface) {
+            Format format=new Format.Builder().setSampleMimeType(hasVideo?MimeTypes.VIDEO_H264:MimeTypes.AUDIO_AAC).build();
+            Tracks tracks=new Tracks(Collections.singletonList(new Tracks.Group(
+                new TrackGroup("live",format),false,new int[]{C.FORMAT_HANDLED},new boolean[]{true})));
+            player=(ExoPlayer)Proxy.newProxyInstance(ExoPlayer.class.getClassLoader(),
+                new Class<?>[]{ExoPlayer.class},(proxy,method,args) -> {
+                    switch(method.getName()) {
+                        case "getPlayWhenReady": case "isPlaying": return true;
+                        case "getPlaybackState": return Player.STATE_READY;
+                        case "getPlaybackSuppressionReason": return Player.PLAYBACK_SUPPRESSION_REASON_NONE;
+                        case "getCurrentPosition": return SystemClock.elapsedRealtime()-startTime;
+                        case "getCurrentTracks": return tracks;
+                        case "getSurfaceSize": return surface;
+                        case "getVideoDecoderCounters":
+                            if(moving) {
+                                counters.renderedOutputBufferCount+=30;
+                                sampledMovingVideo.countDown();
+                            }
+                            return counters;
+                        case "stop": stops++; return null;
+                        case "seekToDefaultPosition": seeks++; return null;
+                        case "prepare": reopened.countDown(); return null;
+                        default: return null;
+                    }
+                });
+        }
+
+        void start() {
+            startTime=SystemClock.elapsedRealtime();
+            recovery=new PlaybackRecovery(player,true,message -> {});
+        }
+    }
+}

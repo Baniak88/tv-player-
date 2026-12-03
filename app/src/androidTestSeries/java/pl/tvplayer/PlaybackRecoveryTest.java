@@ -69,6 +69,8 @@ public class PlaybackRecoveryTest {
     /** A player that keeps its audio clock running while the renderer stops producing frames after {@code freezeAfterMs}. */
     private static final class Playing {
         final long started=android.os.SystemClock.elapsedRealtime(); long freezeAfterMs; final androidx.media3.exoplayer.DecoderCounters counters=new androidx.media3.exoplayer.DecoderCounters();
+        final Format format=new Format.Builder().setSampleMimeType(MimeTypes.VIDEO_H264).build();
+        final Tracks tracks=new Tracks(Collections.singletonList(new Tracks.Group(new TrackGroup("live-video",format),false,new int[]{C.FORMAT_HANDLED},new boolean[]{true})));
         int prepares,stops; boolean slide;
         Playing(long freezeAfterMs) { this.freezeAfterMs=freezeAfterMs; }
         long elapsed() { return android.os.SystemClock.elapsedRealtime()-started; }
@@ -80,7 +82,8 @@ public class PlaybackRecoveryTest {
                 case "getPlayerError": return null;
                 case "getApplicationLooper": return Looper.getMainLooper();
                 case "getCurrentPosition": return elapsed();
-                case "getVideoFormat": return new Format.Builder().setSampleMimeType(MimeTypes.VIDEO_H264).build();
+                case "getVideoFormat": return format;
+                case "getCurrentTracks": return tracks;
                 case "getSurfaceSize": return new androidx.media3.common.util.Size(1920,1080);
                 case "getVideoDecoderCounters":
                     // 25 frames per second until the freeze; a radio slide only shows a new frame every few seconds.
