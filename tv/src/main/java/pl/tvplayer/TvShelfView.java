@@ -116,7 +116,7 @@ final class TvShelfView extends RecyclerView {
     private void describe(Channel channel,TvShelfCatalog.Shelf row) {
         if(hero==null) return;
         hero.title.setText(channel==null?row.title():channel.name());
-        hero.subtitle.setText(channel==null?Ui.count(row.total())+" pozycji w kategorii":channel.kind().equals("shortcut")?shortcutLine(channel.url()):channel.kind().equals("series")?"Serial · "+channel.group():"Film · "+channel.group());
+        hero.subtitle.setText(channel==null?Ui.counted(row.total(),"pozycja","pozycje","pozycji")+" w kategorii":channel.kind().equals("shortcut")?shortcutLine(channel.url()):channel.kind().equals("series")?"Serial · "+channel.group():"Film · "+channel.group());
         hero.hint.setText(channel!=null && channel.kind().equals("shortcut")?"OK — otwórz":"OK — szczegóły     Menu — opcje");
         ImageLoader.get(getContext()).load(channel==null?"":channel.logo(),hero.image,dp(132),dp(180));
     }

@@ -54,7 +54,7 @@ final class LivePreview {
         video=new PlayerView(activity); video.setUseController(false); video.setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING); video.setKeepContentOnPlayerReset(false);
         picture.addView(video,new FrameLayout.LayoutParams(-1,-1));
         notice=Ui.text(activity,"",13,Ui.TEXT); notice.setGravity(Gravity.CENTER); notice.setPadding(dp(16),dp(10),dp(16),dp(10)); notice.setBackgroundColor(0xB3000000); notice.setVisibility(View.GONE);
-        picture.addView(notice,new FrameLayout.LayoutParams(-1,-2,Gravity.CENTER));
+        FrameLayout.LayoutParams noticeAt=new FrameLayout.LayoutParams(-1,-2,Gravity.CENTER); noticeAt.topMargin=dp(96); picture.addView(notice,noticeAt); // below the player's own buffering spinner, not on top of it
         LinearLayout info=null;
         if(television) {
             // Reference layout: the live picture fills the whole card; programme details sit on a dark fade at the bottom.

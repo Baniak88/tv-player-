@@ -333,7 +333,7 @@ public class MainActivity extends Activity {
                 card.setBackground(Ui.touch(MainActivity.this,p==0?Ui.SURFACE_HIGH:Ui.SURFACE,12,Ui.BORDER));
                 ((TextView)card.getChildAt(0)).setText(p==0?"Cała oferta":name);
                 int n=p==0?items.size():bouquetCounts.get(name);
-                ((TextView)card.getChildAt(1)).setText(Ui.count(n)+(section.equals("tv")?" kanałów":section.equals("movie")?" filmów":" seriali"));
+                ((TextView)card.getChildAt(1)).setText(section.equals("tv")?Ui.counted(n,"kanał","kanały","kanałów"):section.equals("movie")?Ui.counted(n,"film","filmy","filmów"):Ui.counted(n,"serial","seriale","seriali"));
                 card.setContentDescription("Bukiet "+name); return card;
             }
         });
@@ -485,9 +485,9 @@ public class MainActivity extends Activity {
         show(list,rows,!grid && !busy && !shown.isEmpty() && !vod);
         show(posters,posterAdapter,!grid && !busy && !shown.isEmpty() && vod);
         emptyPanel.setVisibility(busy || total==0 || (!grid && shown.isEmpty())?View.VISIBLE:View.GONE);
-        if(!busy) status.setText(grid?Ui.count(bouquetCounts.size())+" bukietów · "+Ui.count(total)+" pozycji"+(syncingOrder?" · aktualizuję kolejność…":"")
-            :querying?Ui.count(shown.size())+(shown.size()==1?" wynik":" wyników")+" dla „"+query+"”"
-            :Ui.count(shown.size())+(shown.size()==1?" pozycja":" pozycji")+(vod() && !special(selectedGroup)?" · "+TitleSearch.label(titleMode()):""));
+        if(!busy) status.setText(grid?Ui.counted(bouquetCounts.size(),"bukiet","bukiety","bukietów")+" · "+Ui.counted(total,"pozycja","pozycje","pozycji")+(syncingOrder?" · aktualizuję kolejność…":"")
+            :querying?Ui.counted(shown.size(),"wynik","wyniki","wyników")+" dla „"+query+"”"
+            :Ui.counted(shown.size(),"pozycja","pozycje","pozycji")+(vod() && !special(selectedGroup)?" · "+TitleSearch.label(titleMode()):""));
     }
     // ---- Films and series: streaming-style shelves and poster grid ------------------------------
 
@@ -761,8 +761,8 @@ public class MainActivity extends Activity {
         int series = sectionIndex.getOrDefault("series", Collections.emptyList()).size();
         StringBuilder text = new StringBuilder("Zaimportowano: ");
         text.append(tv).append(" TV");
-        if (movies > 0) text.append(" · ").append(movies).append(" filmów");
-        if (series > 0) text.append(" · ").append(series).append(" seriali");
+        if (movies > 0) text.append(" · ").append(Ui.counted(movies,"film","filmy","filmów"));
+        if (series > 0) text.append(" · ").append(Ui.counted(series,"serial","seriale","seriali"));
         return text.toString();
     }
     @Override protected void onActivityResult(int request, int result, Intent data) {

@@ -14,6 +14,8 @@ import androidx.media3.exoplayer.DecoderCounters;
 import androidx.media3.exoplayer.DecoderReuseEvaluation;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.analytics.AnalyticsListener;
+import androidx.media3.exoplayer.mediacodec.MediaCodecInfo;
+import androidx.media3.exoplayer.mediacodec.MediaCodecUtil;
 import androidx.media3.exoplayer.source.LoadEventInfo;
 import androidx.media3.exoplayer.source.MediaLoadData;
 import java.io.IOException;
@@ -45,6 +47,9 @@ final class PlaybackDiagnostics implements AnalyticsListener {
     }
 
     static boolean isCapturing() { return capturing; }
+    /** The video decoder this player uses now ("unknown" before the first one starts). */
+    String decoderName() { return decoder; }
+    void decoderSwitch(String from,boolean another) { if(capturing) event("video_decoder_failed name="+from+" next="+(another?"another_decoder":"none_left")); }
     static void softwareAvcRequested() { add("video_decoder_preference=software_avc"); }
 
     static void tsReading(boolean delimiters) {
@@ -139,7 +144,7 @@ final class PlaybackDiagnostics implements AnalyticsListener {
     }
 
     @Override public void onVideoInputFormatChanged(EventTime time,Format format,DecoderReuseEvaluation reuse) {
-        if(capturing) event("video_format "+formatFields(format));
+        if(capturing) event("video_format "+formatFields(format)+" "+decoderSupport(format));
     }
 
     private static String formatFields(Format format) {
@@ -147,8 +152,25 @@ final class PlaybackDiagnostics implements AnalyticsListener {
         String mime=diagnosticMime(format.sampleMimeType);
         String color=format.colorInfo==null?"":" color_space="+format.colorInfo.colorSpace
             +" color_range="+format.colorInfo.colorRange+" color_transfer="+format.colorInfo.colorTransfer;
-        return "mime="+mime+" width="+format.width+" height="+format.height
+        String codecs=format.codecs!=null && TOKEN.matcher(format.codecs).matches()?" codecs="+format.codecs:"";
+        return "mime="+mime+codecs+" width="+format.width+" height="+format.height
             +" fps="+format.frameRate+" bitrate="+format.bitrate+" rotation="+format.rotationDegrees+color;
+    }
+
+    /** Which decoders of the device say they handle this exact stream (profile, size, frame rate). */
+    private static String decoderSupport(Format format) {
+        if(format==null || format.sampleMimeType==null) return "";
+        try {
+            StringBuilder out=new StringBuilder("decoders=");
+            int n=0;
+            for(MediaCodecInfo codec:MediaCodecUtil.getDecoderInfos(format.sampleMimeType,false,false)) {
+                if(!TOKEN.matcher(codec.name).matches()) continue;
+                if(n++>0) out.append(',');
+                out.append(codec.name).append(codec.hardwareAccelerated?":hw":":sw")
+                    .append(codec.isFormatSupported(format)?":supported":":unsupported");
+            }
+            return n==0?"decoders=none":out.toString();
+        } catch(MediaCodecUtil.DecoderQueryException|RuntimeException e) { return "decoders=query_failed"; }
     }
 
     private static String diagnosticMime(String mime) {

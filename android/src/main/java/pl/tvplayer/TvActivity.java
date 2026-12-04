@@ -75,6 +75,7 @@ public final class TvActivity extends Activity {
     };
     private static final class ChannelRow {
         LinearLayout view; ImageView logo; TextView number,name,badges,epg,star; ProgressBar progress; Channel channel; boolean requested;
+        TextView initials;
     }
     private static final class Poster {
         LinearLayout view; FrameLayout artwork; ImageView image; TextView name,placeholder,badge;
@@ -305,7 +306,7 @@ public final class TvActivity extends Activity {
     /** "+5 000 kanałów" style line for the home tiles, from the last time the section was loaded. */
     private String countLine(String kind) {
         int count=navigationStore().getInt("count-"+kind,-1); if(count<=0) return "";
-        return "+"+Ui.count(count)+(kind.equals("tv")?" kanałów":kind.equals("movie")?" filmów":" seriali");
+        return "+"+(kind.equals("tv")?Ui.counted(count,"kanał","kanały","kanałów"):kind.equals("movie")?Ui.counted(count,"film","filmy","filmów"):Ui.counted(count,"serial","seriale","seriali"));
     }
     private void rememberCount(String kind,TvCatalog.Catalog catalog) {
         int count=catalog.items().size(); if(navigationStore().getInt("count-"+kind,-1)==count) return;
@@ -571,7 +572,7 @@ public final class TvActivity extends Activity {
     private void describe(Channel channel) {
         if(selectionInfo==null) return;
         List<Channel> folder=seriesFolders.get(channel.url());
-        selectionInfo.setText(channel.name()+(folder==null?"":" · "+Ui.count(folder.size())+" odcinków"));
+        selectionInfo.setText(channel.name()+(folder==null?"":" · "+Ui.counted(folder.size(),"odcinek","odcinki","odcinków")));
     }
     private View channelRow(Channel channel,View reused,int position) {
         ChannelRow row=reused!=null && reused.getTag() instanceof ChannelRow?(ChannelRow)reused.getTag():null;
@@ -580,7 +581,7 @@ public final class TvActivity extends Activity {
             row=new ChannelRow(); row.view=new LinearLayout(this); row.view.setGravity(Gravity.CENTER_VERTICAL); row.view.setPadding(dp(10),dp(7),dp(14),dp(7)); row.view.setMinimumHeight(dp(60));
             row.number=text("",13,Ui.MUTED); row.number.setGravity(Gravity.CENTER); row.view.addView(row.number,new LinearLayout.LayoutParams(dp(30),-2));
             FrameLayout logoBox=new FrameLayout(this); logoBox.setBackground(Ui.shape(this,0xFF141821,8,0)); logoBox.setPadding(dp(5),dp(4),dp(5),dp(4));
-            row.logo=new ImageView(this); row.logo.setScaleType(ImageView.ScaleType.FIT_CENTER); logoBox.addView(row.logo,new FrameLayout.LayoutParams(-1,-1)); row.view.addView(logoBox,new LinearLayout.LayoutParams(dp(62),dp(46)));
+            row.initials=text("",15,Ui.MUTED); row.initials.setGravity(Gravity.CENTER); row.initials.setTypeface(null,Typeface.BOLD); logoBox.addView(row.initials,new FrameLayout.LayoutParams(-1,-1)); row.logo=new ImageView(this); row.logo.setScaleType(ImageView.ScaleType.FIT_CENTER); logoBox.addView(row.logo,new FrameLayout.LayoutParams(-1,-1)); row.view.addView(logoBox,new LinearLayout.LayoutParams(dp(62),dp(46)));
             LinearLayout copy=column(); copy.setPadding(dp(12),0,dp(8),0);
             LinearLayout head=new LinearLayout(this); head.setGravity(Gravity.CENTER_VERTICAL);
             row.name=text("",17,Ui.TEXT); row.name.setTypeface(null,Typeface.BOLD); row.name.setSingleLine(true); row.name.setEllipsize(android.text.TextUtils.TruncateAt.END); head.addView(row.name,new LinearLayout.LayoutParams(0,-2,1));
@@ -600,6 +601,7 @@ public final class TvActivity extends Activity {
         row.view.setBackground(rowBackground(playing)); row.name.setTextColor(playing?Ui.TV_GOLD:Ui.TEXT);
         String badge=badges(channel); row.badges.setText(badge); row.badges.setVisibility(badge.isEmpty()?View.GONE:View.VISIBLE);
         if(channel.kind().equals("tv")) showGuide(row,GuideRepository.get(this).peek(channel,false)); else { row.epg.setText(channel.group()); row.epg.setVisibility(View.VISIBLE); }
+        boolean noLogo=channel.logo().isEmpty(); row.initials.setText(noLogo?initials(channel.name()):""); row.initials.setVisibility(noLogo?View.VISIBLE:View.GONE); // no empty grey box for channels without a logo
         ImageLoader.get(this).load(channel.logo(),row.logo,dp(52),dp(38)); scheduleGuides(); return row.view;
     }
     private void showGuide(ChannelRow row,GuideRepository.Data data) {
@@ -675,7 +677,7 @@ public final class TvActivity extends Activity {
                 String label=getItem(p); boolean active=p==0?group.isEmpty():group.equals(groups.get(p-1));
                 String[] parts=bouquetLabel(label); badge.setText(parts[0].isEmpty()?initials(label):parts[0]); badge.setTextColor(active?0xFF10141A:Ui.TEXT); badge.setBackground(Ui.shape(TvActivity.this,active?Ui.TV_GOLD:0x1FFFFFFF,16,0));
                 name.setText(parts[1]); name.setContentDescription(label); name.setTextColor(active?Ui.TEXT:0xB3FFFFFF); name.setTypeface(null,active?Typeface.BOLD:Typeface.NORMAL);
-                Integer size=p==0?Integer.valueOf(total):counts.get(groups.get(p-1)); count.setText(size==null?"":Ui.count(size)+(section.equals("tv")?" kanałów":" pozycji")); count.setVisibility(active && size!=null?View.VISIBLE:View.GONE);
+                Integer size=p==0?Integer.valueOf(total):counts.get(groups.get(p-1)); count.setText(size==null?"":(section.equals("tv")?Ui.counted(size,"kanał","kanały","kanałów"):Ui.counted(size,"pozycja","pozycje","pozycji"))); count.setVisibility(active && size!=null?View.VISIBLE:View.GONE);
                 return row;
             }
         }); bouquets.setSelection(group.isEmpty()?0:Math.max(0,groups.indexOf(group)+1)); updateAndroidCategories(); filter(); if(pendingLocation==null) ui.post(() -> rebinding=false);
@@ -691,7 +693,7 @@ public final class TvActivity extends Activity {
             boolean focus=catalogReady && (firstFocus || anchor.contentFocus()); shelves.submit(data,anchor,focus); if(!focus && pendingLocation!=null) focusNavigation(); if(catalogReady) pendingLocation=null;
             if(emptyState!=null) emptyState.setVisibility(catalogReady && shown.isEmpty()?View.VISIBLE:View.GONE);
             heading.setText(title(section)+(onlyFavorites?" · Moja lista":"")+(group.isEmpty()?"":" · "+group));
-            status.setText(busy?"Wczytywanie biblioteki…":Ui.count(shown.size())+" pozycji  ·  Dotknij: szczegóły  ·  Przytrzymaj: opcje"); return;
+            status.setText(busy?"Wczytywanie biblioteki…":Ui.counted(shown.size(),"pozycja","pozycje","pozycji")+"  ·  Dotknij: szczegóły  ·  Przytrzymaj: opcje"); return;
         }
         if(list==null) return;
         if(rows!=null) rows.notifyDataSetChanged(); if(covers!=null) covers.notifyDataSetChanged();
@@ -700,7 +702,7 @@ public final class TvActivity extends Activity {
         heading.setText(!seriesTitle.isEmpty()?seriesTitle:title(section)+(onlyFavorites?" · Ulubione":"")+(group.isEmpty()?"":" · "+group));
         if(bouquets.getVisibility()==View.VISIBLE) bouquets.setNextFocusRightId(contentView().getId());
         if(selectionInfo!=null) { if(shown.isEmpty()) selectionInfo.setText(""); else describe(shown.get(Math.max(0,Math.min(shown.size()-1,contentView().getSelectedItemPosition())))); }
-        status.setText(busy?"Wczytywanie biblioteki…":shown.isEmpty()?"Brak pozycji. Zmień kategorię lub dodaj źródło.":Ui.count(shown.size())+(livePreview!=null?" kanałów · Dotknij kanału: podgląd / pełny ekran":" pozycji · ↑↓ wybór · OK otwórz · Menu opcje · Wstecz nawigacja"));
+        status.setText(busy?"Wczytywanie biblioteki…":shown.isEmpty()?"Brak pozycji. Zmień kategorię lub dodaj źródło.":(livePreview!=null?Ui.counted(shown.size(),"kanał","kanały","kanałów")+" · Dotknij kanału: podgląd / pełny ekran":Ui.counted(shown.size(),"pozycja","pozycje","pozycji")+" · ↑↓ wybór · OK otwórz · Menu opcje · Wstecz nawigacja"));
     }
     private Channel selected() { if(home || shown.isEmpty()) return null; if(shelves!=null) return shelves.selected(); if(list==null || posters==null) return null; int index=contentView().getSelectedItemPosition(); return index>=0 && index<shown.size()?shown.get(index):null; }
     private void options(Channel channel) {

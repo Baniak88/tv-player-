@@ -156,6 +156,12 @@ final class Ui {
         Button arrow=button(context,"‹"); arrow.setTextSize(30); ghost(arrow,TEXT); arrow.setContentDescription(section.equals("Seriale")?"Wróć do seriali":"Wróć do filmów"); arrow.setOnClickListener(v -> back.run()); bar.addView(arrow,new LinearLayout.LayoutParams(dp(context,48),dp(context,48)));
         TextView title=text(context,section,16,TEXT); bar.addView(title,new LinearLayout.LayoutParams(0,-2,1)); TextView brand=text(context,BRAND,12,ACCENT); brand.setTypeface(null,android.graphics.Typeface.BOLD); brand.setLetterSpacing(.06f); bar.addView(brand); return bar;
     }
+    /** "1 kanał", "3 kanały", "5 kanałów", "22 kanały", "1 000 kanałów": Polish plural forms. */
+    static String counted(int n,String one,String few,String many) {
+        int tens=Math.abs(n)%100,units=Math.abs(n)%10;
+        String word=n==1?one:units>=2 && units<=4 && (tens<12 || tens>14)?few:many;
+        return count(n)+" "+word;
+    }
     static String count(int n) {
         return String.format(new java.util.Locale("pl", "PL"), "%,d", n).replace(',', ' ').replace('.', ' ');
     }

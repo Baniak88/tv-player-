@@ -56,6 +56,9 @@ final class TvLiveInfoBar extends LinearLayout {
         String value=name==null?"":name; channel.setText(value);
         String shortName=value.replaceAll("(?i)\\b(fhd|uhd|hd|sd|4k|hevc|pl|raw)\\b|[|:\\[\\]]"," ").trim().replaceAll("\\s+"," ");
         logoText.setText(shortName);
+        // Whole words only: a long word ("demonstracyjny") gets a smaller font instead of being split in the middle.
+        int longest=0; for(String word:shortName.split(" ")) longest=Math.max(longest,word.length());
+        logoText.setTextSize(longest<=9?14:longest<=11?12:longest<=14?10:9);
     }
     void logo(String url) {
         ImageLoader.get(getContext()).load(url==null?"":url,logo,dp(96),dp(64));

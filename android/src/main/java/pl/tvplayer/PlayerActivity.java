@@ -492,6 +492,7 @@ public class PlayerActivity extends Activity {
             if(player!=current) return;
             PlaybackException failure=current.getPlayerError(); message.setText(text.isEmpty()?"":text+(failure==null?"":"\n"+AndroidPlaybackErrors.message(failure))); error.setVisibility(text.isEmpty()?View.GONE:View.VISIBLE);
         });
+        if(!onDemand) recovery.onDecoderFailed(() -> { if(player==current && !isFinishing()) restartWithCurrentSettings(); });
         if(transfer!=null) return;
         MediaItem.Builder item=new MediaItem.Builder().setUri(url);
         String path=android.net.Uri.parse(url).getPath();

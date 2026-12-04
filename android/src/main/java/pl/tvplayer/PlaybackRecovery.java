@@ -34,6 +34,12 @@ final class PlaybackRecovery implements Player.Listener {
     /** Called on every silent reconnection attempt (tests and diagnostics; the viewer sees nothing). */
     private Runnable retrying=() -> { };
     void onRetry(Runnable listener) { retrying=listener==null?() -> { }:listener; }
+    /**
+     * Rebuilds the player so the codec selector can pick another decoder. Set by the full-screen player; without it
+     * a decoder that swallows video keeps the old behaviour (reopen the stream).
+     */
+    private Runnable switchDecoder;
+    void onDecoderFailed(Runnable listener) { switchDecoder=listener; }
     private static final long STALL_MS=12000,LIVE_STALL_MS=8000,VIDEO_FROZEN_MS=5000,CHECK_MS=2000;
     private static final long LIVE_CHECK_MS=1000,LIVE_START_STALL_MS=15000,FIRST_FRAME_TIMEOUT_MS=8000,STABLE_PLAYBACK_MS=30000;
     private static final int MAX_ATTEMPTS=6,MAX_VIDEO_RESTARTS=2;
@@ -267,6 +273,20 @@ final class PlaybackRecovery implements Player.Listener {
         else if(videoFlowing && !missingFirstFrame) timeout=VIDEO_FROZEN_MS;
         boolean clockMustAdvance=playing && !stillReceivingVideo;
         if(now-framesMoved<timeout || clockMustAdvance && position-positionAtFrames<timeout-1000) return false;
+        if(live && stillReceivingVideo && switchDecoder!=null && !videoFailureShown) {
+            // The decoder takes in the stream but shows nothing (seen with H.264 4:2:2 / 10-bit channels on new phones).
+            // Reopening the same stream with the same decoder only froze again and made panels answer HTTP 458.
+            Format format=player.getVideoFormat();
+            String decoder=diagnostics.decoderName();
+            boolean another=PlaybackVideo.markFailed(format,decoder);
+            diagnostics.decoderSwitch(decoder,another);
+            if(another) { closed=true; ui.removeCallbacksAndMessages(null); ui.post(switchDecoder); return false; }
+            videoFailureShown=true; videoRestarts=MAX_VIDEO_RESTARTS;
+            String kind=PlaybackVideo.describe(format);
+            notice.accept("Ten telefon nie potrafi wyświetlić obrazu tego kanału"+(kind.isEmpty()?"":" ("+kind+")")
+                +". Dźwięk może grać dalej — wybierz wersję HD/SD tego kanału albo inny kanał.");
+            return false;
+        }
         if(videoRestarts>=MAX_VIDEO_RESTARTS) {
             if(live && !videoFailureShown) {
                 videoFailureShown=true;

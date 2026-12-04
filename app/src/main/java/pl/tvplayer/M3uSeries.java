@@ -45,7 +45,7 @@ final class M3uSeries {
         catch (java.util.concurrent.ExecutionException impossible) { panel = Collections.emptyList(); } // panelSeries never throws
         List<Channel> result = preferFuller(items, panel);
         int series = 0; for (Channel c : result) if (c.section().equals("series")) series++;
-        report = "Lista: " + Ui.count(tv) + " kanałów · " + Ui.count(movies) + " filmów · seriale: " + Ui.count(series) + (result == items ? " (z listy M3U)" : " (z panelu, lista miała " + Ui.count(own) + ")") + (panelError.isEmpty() ? "" : " · panel: " + panelError);
+        report = "Lista: " + Ui.counted(tv,"kanał","kanały","kanałów")+" · " + Ui.counted(movies,"film","filmy","filmów")+" · seriale: " + Ui.count(series) + (result == items ? " (z listy M3U)" : " (z panelu, lista miała " + Ui.count(own) + ")") + (panelError.isEmpty() ? "" : " · panel: " + panelError);
         return result;
     }
     /** Why the last panel series request returned nothing (empty when it succeeded). */

@@ -27,9 +27,10 @@ final class PlaybackAudio {
             // Fallback only: platform decoders stay first (AAC in TS needs them), and in PCM mode Dolby is not passed
             // through, so the FFmpeg renderer picks it up and outputs plain stereo.
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON);
-        if(live && PlaybackVideo.prefersSoftware(context)) {
-            factory.setMediaCodecSelector(PlaybackVideo.preferSoftwareAvc(MediaCodecSelector.DEFAULT));
-            PlaybackDiagnostics.softwareAvcRequested();
+        if(live) {
+            // Live channels also skip decoders that already showed no picture for the same stream format.
+            factory.setMediaCodecSelector(PlaybackVideo.selector(context));
+            if(PlaybackVideo.prefersSoftware(context)) PlaybackDiagnostics.softwareAvcRequested();
         }
         return factory;
     }
@@ -60,9 +61,13 @@ final class PlaybackAudio {
             audio=true; supported|=group.isTrackSupported(i);
             if(group.isTrackSelected(i)) {
                 Format f=group.getTrackFormat(i); String codec=f.sampleMimeType==null?"Audio":f.sampleMimeType.replace("audio/","").toUpperCase(java.util.Locale.ROOT);
-                return codec+(f.language==null?"":" · "+f.language)+(f.channelCount>0?" · "+f.channelCount+" kanały":"");
+                return codec+(f.language==null?"":" · "+f.language)+(f.channelCount>0?" · "+channelLayout(f.channelCount):"");
             }
         }
         return audio?(supported?"Audio: brak wybranej ścieżki":"Audio: kodek nieobsługiwany przez urządzenie"):"Audio: oczekiwanie na ścieżkę";
+    }
+    /** "mono", "stereo", "5.1" instead of "1 kanały". */
+    static String channelLayout(int channels) {
+        switch(channels) { case 1: return "mono"; case 2: return "stereo"; case 6: return "5.1"; case 8: return "7.1"; default: return Ui.counted(channels,"kanał","kanały","kanałów"); }
     }
 }
