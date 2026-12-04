@@ -24,10 +24,13 @@ final class MetadataCache {
     MetadataCache(Context context) { this(context,"details-v1",40); }
     MetadataCache(Context context,String folder,int maxEntries) { directory=new File(context.getCacheDir(),folder); this.maxEntries=maxEntries; }
     private File file(String source) throws Exception { byte[] hash=MessageDigest.getInstance("SHA-256").digest(source.getBytes(StandardCharsets.UTF_8)); StringBuilder name=new StringBuilder(64); for(byte b:hash) name.append(Character.forDigit((b&255)>>>4,16)).append(Character.forDigit(b&15,16)); return new File(directory,name+".enc"); }
+    /** One AndroidKeyStore lookup per process: each lookup is an IPC that slowed every EPG row on TV devices. */
+    private static volatile javax.crypto.SecretKey cachedKey;
     private javax.crypto.SecretKey key() throws Exception {
+        javax.crypto.SecretKey known=cachedKey; if(known!=null) return known;
         KeyStore store=KeyStore.getInstance("AndroidKeyStore"); store.load(null);
         if(!store.containsAlias("tv-details")) { KeyGenerator generator=KeyGenerator.getInstance("AES","AndroidKeyStore"); generator.init(new KeyGenParameterSpec.Builder("tv-details",KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT).setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build()); generator.generateKey(); }
-        return (javax.crypto.SecretKey)store.getKey("tv-details",null);
+        known=(javax.crypto.SecretKey)store.getKey("tv-details",null); cachedKey=known; return known;
     }
     <T> Hit<T> read(String source,Class<T> type) {
         synchronized(LOCK) { try {

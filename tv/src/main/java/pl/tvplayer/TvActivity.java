@@ -55,6 +55,12 @@ public final class TvActivity extends Activity {
     private final android.os.Handler ui=new android.os.Handler(android.os.Looper.getMainLooper());
     private boolean scrolling,foreground;
     private final Runnable guideRows=this::loadVisibleGuides;
+    /** A shared XMLTV feed finished downloading: ask again for rows that showed no programme. */
+    private final Runnable guideFeedReady=() -> {
+        if(list==null) return;
+        for(int i=0;i<list.getChildCount();i++) if(list.getChildAt(i).getTag() instanceof ChannelRow row) row.requested=false;
+        scheduleGuides();
+    };
     private static final class ChannelRow {
         LinearLayout view; ImageView logo; TextView name,epg,star; Channel channel; boolean requested;
     }
@@ -594,13 +600,13 @@ public final class TvActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("Zamknąć TV Player?").setPositiveButton("Wyjście",(d,w) -> finish()).setNegativeButton("Zostań",null).show();
     }
     @Override protected void onResume() {
-        super.onResume(); foreground=true; scheduleGuides();
+        super.onResume(); foreground=true; GuideRepository.get(this).addListener(guideFeedReady); scheduleGuides();
         ImageLoader.get(this).resume(page);
         if(livePreview!=null) livePreview.resume();
         if(!home && !busy && pausedLocation!=null) { pendingLocation=pausedLocation; if(shelves!=null) filter(); else restoreContent(pendingLocation); } pausedLocation=null;
         worker.execute(() -> { try { Set<String> saved=new LibraryStore(this).loadFavorites(); runOnUiThread(() -> { if(!isDestroyed() && !favorites.equals(saved)) { favorites.clear(); favorites.addAll(saved); if(!home) filter(); } }); } catch(Exception ignored) {} });
     }
-    @Override protected void onPause() { pausedLocation=location(); rememberLocation(); foreground=false; ui.removeCallbacks(guideRows); if(livePreview!=null) livePreview.pause(); ImageLoader.get(this).pause(page); if(phoneSetup!=null) phoneSetup.close(); super.onPause(); }
+    @Override protected void onPause() { pausedLocation=location(); rememberLocation(); foreground=false; GuideRepository.get(this).removeListener(guideFeedReady); ui.removeCallbacks(guideRows); if(livePreview!=null) livePreview.pause(); ImageLoader.get(this).pause(page); if(phoneSetup!=null) phoneSetup.close(); super.onPause(); }
     @Override protected void onDestroy() { generation++; homeRequest++; sourceEpoch++; ui.removeCallbacksAndMessages(null); if(livePreview!=null) livePreview.destroy(); source.cancel(); worker.shutdown(); sourceWorker.shutdownNow(); super.onDestroy(); }
     @Override protected void onSaveInstanceState(Bundle state) { state.putString("location",json.toJson(pendingLocation!=null?pendingLocation:location())); super.onSaveInstanceState(state); }
 }

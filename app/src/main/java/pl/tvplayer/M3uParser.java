@@ -18,6 +18,9 @@ public final class M3uParser {
         List<Channel> channels = new ArrayList<>();
         BoundedStringPool metadata=new BoundedStringPool(8192);
         String name = "", group = "Bez kategorii", epg = "", logo = "", xmltv = "", kind="";
+        // Parsed once: re-parsing the playlist address for every entry dominated large imports.
+        URI base=null; okhttp3.HttpUrl artworkBase=baseUrl==null?null:okhttp3.HttpUrl.parse(baseUrl);
+        if(baseUrl!=null) try { base=URI.create(baseUrl); } catch(IllegalArgumentException ignored) {}
         String raw;
         while ((raw = reader.readLine()) != null) {
             String line = raw.replace("\uFEFF", "").trim();
@@ -57,10 +60,12 @@ public final class M3uParser {
                 group = line.substring(8).trim();
             } else if (!line.isEmpty() && !line.startsWith("#")) {
                 try {
-                    URI uri = baseUrl == null ? URI.create(line) : URI.create(baseUrl).resolve(line);
+                    boolean absolute=line.regionMatches(true,0,"http://",0,7) || line.regionMatches(true,0,"https://",0,8);
+                    if(!absolute && baseUrl!=null && base==null) throw new IllegalArgumentException("Nieprawidłowy adres listy.");
+                    URI uri = absolute || base == null ? URI.create(line) : base.resolve(line);
                     if ("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme())) {
                         channels.add(new Channel(name.isEmpty() ? "Kanał " + (channels.size() + 1) : name,
-                                uri.toString(), group.isEmpty() ? "Bez kategorii" : metadata.canonical(group), epg,kind).withLogo(metadata.canonical(artwork(logo,baseUrl))).withGuideSource(xmltv));
+                                uri.toString(), group.isEmpty() ? "Bez kategorii" : metadata.canonical(group), epg,kind).withLogo(metadata.canonical(artwork(logo,artworkBase))).withGuideSource(xmltv));
                     }
                 } catch (IllegalArgumentException ignored) { }
                 name = ""; group = "Bez kategorii"; epg = ""; logo = ""; kind="";
@@ -68,11 +73,10 @@ public final class M3uParser {
         }
         return channels;
     }
-    private static String artwork(String value,String baseUrl) {
+    private static String artwork(String value,okhttp3.HttpUrl base) {
         if(value==null || value.trim().isEmpty()) return "";
         okhttp3.HttpUrl absolute=okhttp3.HttpUrl.parse(value.trim());
         if(absolute!=null) return absolute.toString();
-        okhttp3.HttpUrl base=baseUrl==null?null:okhttp3.HttpUrl.parse(baseUrl);
         okhttp3.HttpUrl resolved=base==null?null:base.resolve(value.trim());
         return resolved==null?"":resolved.toString();
     }

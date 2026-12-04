@@ -13,8 +13,13 @@ import java.util.concurrent.TimeUnit;
 import java.util.zip.GZIPInputStream;
 
 final class XmltvStore extends SQLiteOpenHelper {
-    private final OkHttpClient client=new OkHttpClient.Builder().connectTimeout(12,TimeUnit.SECONDS).readTimeout(30,TimeUnit.SECONDS).callTimeout(3,TimeUnit.MINUTES).build();
-    private final Map<String,Object> locks=new HashMap<>();
+    /** Large national feeds (100 MB+ after gzip) take longer than 3 minutes to stream into SQLite on a Fire Stick; the read timeout still catches stalls. */
+    private final OkHttpClient client=new OkHttpClient.Builder().connectionPool(SourceClient.TRANSPORT_POOL).connectTimeout(12,TimeUnit.SECONDS).readTimeout(30,TimeUnit.SECONDS).callTimeout(12,TimeUnit.MINUTES).build();
+    private final Map<String,java.util.concurrent.locks.ReentrantLock> locks=new HashMap<>();
+    /** Raised instead of blocking a list worker while another thread downloads the same feed. */
+    static final class Pending extends IOException { Pending() { super("Pobieranie programu XMLTV w toku…"); } }
+    private volatile Runnable updated=() -> {};
+    void onUpdated(Runnable listener) { updated=listener==null?() -> {}:listener; }
     private final java.util.concurrent.atomic.AtomicInteger generation=new java.util.concurrent.atomic.AtomicInteger();
     private final java.util.concurrent.ExecutorService refreshWorker=java.util.concurrent.Executors.newSingleThreadExecutor();
     private final Set<String> refreshing=java.util.concurrent.ConcurrentHashMap.newKeySet();
@@ -41,29 +46,34 @@ final class XmltvStore extends SQLiteOpenHelper {
         catch(java.security.NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
     }
     void cancelDownloads() { generation.incrementAndGet(); client.dispatcher().cancelAll(); failures.clear(); }
-    void pauseBackground(boolean paused) { backgroundPaused=paused; if(paused) cancelDownloads(); }
+    /** During playback only stale-but-usable feeds wait; a feed with no current programme is still fetched, and running downloads continue. */
+    void pauseBackground(boolean paused) { backgroundPaused=paused; }
     List<Guide.Program> cached(Channel channel,HttpUrl url) { return read(channel,key(url)); }
     List<Guide.Program> load(Channel channel,HttpUrl url) throws IOException {
         return load(channel,url,false);
     }
     List<Guide.Program> load(Channel channel,HttpUrl url,boolean interactive) throws IOException {
-        int started=generation.get(); String source=key(url); Object lock;
-        synchronized(locks) { lock=locks.computeIfAbsent(source,k -> new Object()); }
+        int started=generation.get(); String source=key(url); java.util.concurrent.locks.ReentrantLock lock;
+        synchronized(locks) { lock=locks.computeIfAbsent(source,k -> new java.util.concurrent.locks.ReentrantLock()); }
         List<Guide.Program> saved=read(channel,source);
-        if(backgroundPaused && !interactive) return saved;
         if(saved.stream().anyMatch(p -> p.end()>System.currentTimeMillis()/1000)) {
             if(!backgroundPaused && !fresh(source) && System.currentTimeMillis()>=failures.getOrDefault(source,0L) && refreshing.add(source)) refreshWorker.execute(() -> {
-                try { synchronized(lock) { refresh(source,url,channel.timezone()); failures.remove(source); } }
+                lock.lock();
+                try { refresh(source,url,channel.timezone(),false); failures.remove(source); }
                 catch(IOException | RuntimeException ignored) { if(started==generation.get()) failures.put(source,System.currentTimeMillis()+60000); }
-                finally { refreshing.remove(source); }
+                finally { lock.unlock(); refreshing.remove(source); }
             });
             return saved;
         }
-        synchronized(lock) {
+        if(fresh(source)) return saved; // Downloaded within the hour: this channel simply is not in the feed.
+        // List rows never queue behind a long download of the same feed; they are re-requested once it is stored.
+        if(interactive) { try { lock.lockInterruptibly(); } catch(InterruptedException e) { Thread.currentThread().interrupt(); throw new java.io.InterruptedIOException("Pobieranie anulowane."); } }
+        else if(!lock.tryLock()) throw new Pending();
+        try {
             if(System.currentTimeMillis()<failures.getOrDefault(source,0L)) throw new IOException("Źródło XMLTV jest chwilowo niedostępne.");
             try { refresh(source,url,channel.timezone(),interactive); failures.remove(source); }
             catch(IOException e) { if(started==generation.get()) failures.put(source,System.currentTimeMillis()+60000); throw e; }
-        }
+        } finally { lock.unlock(); }
         return read(channel,source);
     }
     /** Why a feed gave nothing for this channel, in plain words, for the EPG error dialog. */
@@ -77,10 +87,17 @@ final class XmltvStore extends SQLiteOpenHelper {
         try(Cursor cursor=getReadableDatabase().rawQuery("SELECT updated FROM feeds WHERE source=?",new String[]{source})) { return cursor.moveToFirst() && System.currentTimeMillis()/1000-cursor.getLong(0)<3600; }
     }
     private List<Guide.Program> read(Channel channel,String source) {
-        SQLiteDatabase db=getReadableDatabase(); String id=channel.epgId();
+        SQLiteDatabase db=getReadableDatabase(); String id=channel.epgId().trim();
         if(id.isEmpty() || !hasPrograms(db,source,id)) {
-            if(!id.isEmpty()) id=station(db,source,id);
-            if(id.isEmpty() || !hasPrograms(db,source,id)) id=station(db,source,channel.name());
+            String found="";
+            if(!id.isEmpty()) {
+                found=station(db,source,id);
+                // tvg-id "TVP1.pl" against a feed whose ids or names omit the country suffix, and the reverse.
+                String bare=id.replaceFirst("(?i)\\.[a-z]{2,3}$","");
+                if(found.isEmpty() && !bare.equals(id)) found=hasPrograms(db,source,bare)?bare:station(db,source,bare);
+            }
+            if(found.isEmpty()) found=station(db,source,channel.name());
+            id=found;
         }
         if(id.isEmpty()) return new ArrayList<>();
         List<Guide.Program> result=new ArrayList<>();
@@ -93,16 +110,20 @@ final class XmltvStore extends SQLiteOpenHelper {
     private boolean hasPrograms(SQLiteDatabase db,String source,String id) {
         try(Cursor cursor=db.rawQuery("SELECT 1 FROM programs WHERE source=? AND channel=? COLLATE NOCASE LIMIT 1",new String[]{source,id})) { return cursor.moveToFirst(); }
     }
+    /** Station whose display name matches; among several (e.g. "TVP 1" and "TVP 1 HD") the first one that actually has a schedule. */
     private String station(SQLiteDatabase db,String source,String name) {
-        try(Cursor cursor=db.rawQuery("SELECT DISTINCT id FROM stations WHERE source=? AND name=? LIMIT 2",new String[]{source,normalize(name)})) {
-            if(!cursor.moveToFirst()) return ""; String id=cursor.getString(0); return cursor.moveToNext()?"":id;
+        String normalized=normalize(name); if(normalized.isEmpty()) return "";
+        List<String> candidates=new ArrayList<>();
+        try(Cursor cursor=db.rawQuery("SELECT DISTINCT id FROM stations WHERE source=? AND name=? LIMIT 16",new String[]{source,normalized})) {
+            while(cursor.moveToNext()) candidates.add(cursor.getString(0));
         }
+        for(String id:candidates) if(hasPrograms(db,source,id)) return id;
+        return "";
     }
     private void refresh(String source,HttpUrl url,String timezone) throws IOException {
         refresh(source,url,timezone,false);
     }
     private void refresh(String source,HttpUrl url,String timezone,boolean interactive) throws IOException {
-        if(backgroundPaused && !interactive) throw new IOException("Pobieranie w tle wstrzymane podczas odtwarzania.");
         SQLiteDatabase db=getWritableDatabase(); long now=System.currentTimeMillis()/1000;
         try(Cursor cursor=db.rawQuery("SELECT updated FROM feeds WHERE source=?",new String[]{source})) { if(cursor.moveToFirst() && now-cursor.getLong(0)<3600) return; }
         Response first=client.newCall(new Request.Builder().url(url).header("User-Agent",SourceClient.agent(url)).build()).execute();
@@ -140,6 +161,7 @@ final class XmltvStore extends SQLiteOpenHelper {
                     db.execSQL("DELETE FROM feeds WHERE updated<? AND source<>?",new Object[]{now-86400,source});
                     db.execSQL("INSERT OR REPLACE INTO feeds(source,updated) VALUES(?,?)",new Object[]{source,now}); db.setTransactionSuccessful();
                 } finally { db.endTransaction(); }
+                try { updated.run(); } catch(RuntimeException ignored) {}
             }
         } catch(RuntimeException e) { throw new IOException("Nie można zapisać programu XMLTV.",e); }
     }
