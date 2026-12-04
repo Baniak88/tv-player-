@@ -1,7 +1,7 @@
 name: TV platforms
 on:
   push:
-    branches: [main, 'feature/tv-*', 'fix/**']
+    branches: [main, 'feature/tv-*', 'fix/**', 'ccr-*']
     paths: ['tv/**', 'app/src/main/**', 'app/src/androidTestSeries/**', 'app/src/androidTest/assets/**', 'app/src/test/**', 'app/build.gradle', 'scripts/smoke-tv.sh', 'scripts/*firestick*', 'scripts/tests/**', 'CHROMEBOOK-FIRESTICK.md', '.github/workflows/television.yml']
   pull_request:
     paths: ['tv/**', 'samsung/**', 'app/src/main/**', 'app/src/androidTestSeries/**', 'app/src/androidTest/assets/**', 'settings.gradle', 'scripts/*tv*', 'scripts/*samsung*', 'scripts/*firestick*', 'scripts/tests/**', 'CHROMEBOOK-FIRESTICK.md', '.github/workflows/television.yml']
@@ -34,9 +34,10 @@ jobs:
           python3 -m unittest discover -s scripts/tests -v
           python3 scripts/package-firestick.py
       - uses: actions/upload-artifact@v4
-        with: {name: television-chromebook, path: dist/OKTV-FireStick-Chromebook.zip}
+        with: {name: television-chromebook, path: dist/OKTV-FireStick-Chromebook.zip, retention-days: 5}
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 5
           name: television-apk
           path: |
             tv/build/outputs/apk/debug/tv-debug.apk
@@ -69,19 +70,19 @@ jobs:
         run: |
           python3 - <<'PY'
           import base64,json,pathlib
-          for name in ['tv-home','tv-movies','tv-bouquet','series-television','movie-television','tv-phone-setup']:
+          for name in ['tv-home','tv-movies','tv-bouquet','series-television','movie-television','tv-phone-setup','tv096-live-info','tv096-shelves']:
               image=pathlib.Path('tv-smoke-output',name+'.png')
               if image.exists() and image.read_bytes().startswith(bytes([137,80,78,71,13,10,26,10])):
                   pathlib.Path('/tmp',name+'.json').write_text(json.dumps({'encoding':'base64','content':base64.b64encode(image.read_bytes()).decode()}))
           PY
-          for name in tv-home tv-movies tv-bouquet series-television movie-television tv-phone-setup; do
+          for name in tv-home tv-movies tv-bouquet series-television movie-television tv-phone-setup tv096-live-info tv096-shelves; do
             if [ ! -f "/tmp/$name.json" ]; then continue; fi
             ref=$(gh api "repos/$GH_REPO/git/blobs" --input "/tmp/$name.json" --jq '.sha')
             echo "UI_PREVIEW $name $ref"
           done
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: television-test-report, path: tv-smoke-output/}
+        with: {name: television-test-report, path: tv-smoke-output/, retention-days: 5}
   samsung-test:
     runs-on: ubuntu-latest
     steps:
@@ -99,13 +100,14 @@ jobs:
       - run: bash -n scripts/install-samsung.sh
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 5
           name: samsung-widget
           path: |
             dist/TV-Player-Samsung-0.9.0-unsigned.wgt
             TV-INSTALL.md
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: samsung-preview-report, path: tv-smoke-output/}
+        with: {name: samsung-preview-report, path: tv-smoke-output/, retention-days: 5}
   publish-tv:
     # Source pushes and PRs validate code; publishing a preview is a manual action.
     if: ${{ github.event_name == 'workflow_dispatch' }}
@@ -126,7 +128,19 @@ jobs:
           SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           cp apk/debug/tv-debug.apk OKTV-Player-TV-2.0.apk
-          gh release view v2.0-tv >/dev/null 2>&1 || gh release create v2.0-tv --target "$SOURCE_SHA" --title "OKTV Player TV 2.0 (Fire TV / Android TV)" --notes "Szybsze ładowanie kanałów i poprawki EPG: program TV pojawia się przy kanałach także podczas podglądu na żywo, duże pliki XMLTV nie są przerywane, lepsze dopasowanie kanałów. APK na Fire OS 6+ i Android TV 7.1+ (nie Vega OS). Aktualizacja wersji 0.9.6 bez odinstalowania. Paczka ZIP zawiera instalator dla terminala Linux na Chromebooku. Szczegóły: EPG-WYDAJNOSC.md."
-          gh release upload v2.0-tv OKTV-Player-TV-2.0.apk bundle/OKTV-FireStick-Chromebook.zip --clobber
+          # A fixed file name on the latest release gives Fire TV "Downloader" one permanent link:
+          # https://github.com/<owner>/<repo>/releases/latest/download/OKTV-Player-TV.apk
+          cp apk/debug/tv-debug.apk OKTV-Player-TV.apk
+          # Replace the earlier 2.0 build made on the old interface by mistake.
+          gh release delete v2.0-tv --yes --cleanup-tag || true
+          gh release create v2.0-tv --target "$SOURCE_SHA" --latest --title "OKTV Player TV 2.0" --notes "Wersja 2.0 na bazie 0.9.26 (ten sam wygląd). Szybsze ładowanie kanałów i poprawki EPG: program przy kanałach także podczas podglądu na żywo, duże pliki XMLTV nie są przerywane, lepsze dopasowanie kanałów, automatyczne odświeżenie programu po pobraniu pliku. Aktualizacja 0.9.26 bez odinstalowania."
+          gh release upload v2.0-tv OKTV-Player-TV.apk OKTV-Player-TV-2.0.apk bundle/OKTV-FireStick-Chromebook.zip
+          # Keep the current TV release, 0.9.26 (previous, as a fallback), the 0.9.16 baseline the Android workflow verifies, Android releases
+          # (cleaned by their own workflow) and the newest phone 1.x release; delete everything older with its tag.
+          newest_phone=$(gh release list --limit 200 --json tagName --jq '[.[].tagName|select(test("^v1\\."))][0] // ""')
+          gh release list --limit 200 --json tagName --jq '.[].tagName' | while read -r tag; do
+            case "$tag" in v2.0-tv|v0.9.26-tv-preview|v0.9.16-tv-preview|*-android|"$newest_phone") continue;; esac
+            gh release delete "$tag" --yes --cleanup-tag || true
+          done
 
 

@@ -20,7 +20,7 @@ public class TvSettingsTest {
         new android.util.AtomicFile(new java.io.File(context().getFilesDir(),"tv-account.enc")).delete();
         new LibraryStore(context()).save(Arrays.asList(new Channel("Alfa","https://example.com/a.ts","Sport","","tv"),new Channel("Beta","https://example.com/b.ts","Dzieci","","tv")),Collections.singleton("https://example.com/b.ts"));
         home=(TvActivity)instrument().startActivitySync(new Intent(context(),TvActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK));
-        waitFor("Home missing",() -> find(home.getWindow().getDecorView(),"Co oglądamy?")!=null);
+        waitFor("Home missing",() -> find(home.getWindow().getDecorView(),"Kanały i program TV")!=null);
         waitFor("Home has no input focus",home::hasWindowFocus);
     }
     @After public void cleanup() { close(home); context().getSharedPreferences("playback-network",0).edit().clear().commit(); context().getSharedPreferences("epg-settings",0).edit().clear().commit(); }
@@ -34,7 +34,10 @@ public class TvSettingsTest {
         assertFalse(PlaybackSettings.weakInternet(context())); assertEquals(Integer.MAX_VALUE,PlaybackSettings.tracks(context(),weak).maxVideoBitrate);
     }
     private void text(String value) throws Exception {
-        AccessibilityNodeInfo root=instrument().getUiAutomation().getRootInActiveWindow(); AccessibilityNodeInfo input=findInput(root); assertNotNull("No XMLTV input",input);
+        // The dialog opens asynchronously; wait for its field instead of reading the active window once.
+        AccessibilityNodeInfo input=null; long until=android.os.SystemClock.elapsedRealtime()+5000;
+        while(input==null && android.os.SystemClock.elapsedRealtime()<until) { input=findInput(instrument().getUiAutomation().getRootInActiveWindow()); if(input==null) Thread.sleep(100); }
+        assertNotNull("No XMLTV input",input);
         android.os.Bundle args=new android.os.Bundle(); args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,value); assertTrue(input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT,args)); instrument().waitForIdleSync();
     }
     private AccessibilityNodeInfo findInput(AccessibilityNodeInfo node) { if(node==null) return null; if("android.widget.EditText".contentEquals(node.getClassName())) return node; for(int i=0;i<node.getChildCount();i++) { AccessibilityNodeInfo hit=findInput(node.getChild(i)); if(hit!=null) return hit; } return null; }

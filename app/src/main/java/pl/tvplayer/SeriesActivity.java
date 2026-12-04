@@ -41,18 +41,20 @@ public final class SeriesActivity extends Activity {
     private LinearLayout column() { LinearLayout layout=new LinearLayout(this); layout.setOrientation(LinearLayout.VERTICAL); return layout; }
     private TextView text(String value,int size,int color) { return Ui.text(this,value,size,color); }
     private Button button(String label) {
-        Button button=Ui.button(this,label); button.setTextSize(television?18:16); button.setFocusable(true); button.setFocusableInTouchMode(television);
+        Button button=Ui.button(this,label); button.setTextSize(television?15:16); if(television) { button.setMinHeight(dp(42)); button.setMinimumHeight(dp(42)); button.setPadding(dp(18),0,dp(18),0); } button.setFocusable(true); button.setFocusableInTouchMode(television);
         if(television) Ui.televisionButton(button,false);
         return button;
     }
+    @Override protected void attachBaseContext(android.content.Context base) { super.attachBaseContext(base); android.content.res.Configuration scale=DisplaySettings.override(base); if(scale!=null) applyOverrideConfiguration(scale); }
     @Override public void onCreate(Bundle state) {
+        DisplaySettings.apply(this);
         super.onCreate(state); String url=getIntent().getStringExtra("url"); if(url==null) { finish(); return; }
         television=getIntent().getBooleanExtra("television",false)||(getResources().getConfiguration().uiMode&android.content.res.Configuration.UI_MODE_TYPE_MASK)==android.content.res.Configuration.UI_MODE_TYPE_TELEVISION;
         if(television) { setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE); getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,WindowManager.LayoutParams.FLAG_FULLSCREEN); }
         source=new Channel(getIntent().getStringExtra("name"),url,getIntent().getStringExtra("group"),"","series").withLogo(getIntent().getStringExtra("logo"));
         if(state!=null) selectedSeason=state.getInt("season",0);
         list=new ListView(this); list.setBackgroundColor(Ui.BG); list.setDivider(new ColorDrawable(Ui.BG)); list.setDividerHeight(dp(10)); list.setHeaderDividersEnabled(false); list.setFooterDividersEnabled(false); list.setItemsCanFocus(television); list.setClipToPadding(false);
-        if(television) { list.setDrawSelectorOnTop(true); list.setSelector(Ui.shape(this,0,12,Ui.ACCENT)); }
+        if(television) { list.setDrawSelectorOnTop(true); GradientDrawable cursor=Ui.shape(this,0,12,0); cursor.setStroke(dp(3),Ui.TEXT); list.setSelector(cursor); }
         list.setOnApplyWindowInsetsListener((view,insets) -> { view.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom()+dp(16)); return insets.consumeSystemWindowInsets(); });
         header=column(); list.addHeaderView(header,null,false);
         adapter=new BaseAdapter() {
@@ -60,7 +62,7 @@ public final class SeriesActivity extends Activity {
             public View getView(int p,View reused,ViewGroup parent) { return episodeRow(episodes.get(p),reused); }
         };
         list.setAdapter(adapter); list.setOnItemClickListener((parent,v,index,id) -> { int row=index-list.getHeaderViewsCount(); if(row>=0&&row<episodes.size()) play(episodes.get(row)); });
-        if(television) setContentView(list);
+        if(television) { setContentView(list); Ui.localize(list); DisplaySettings.pad(findViewById(android.R.id.content),0,0,0,0); }
         else {
             FrameLayout page=new FrameLayout(this); page.setBackgroundColor(Ui.BG);
             page.setOnApplyWindowInsetsListener((v,insets) -> { v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom()); return insets.consumeSystemWindowInsets(); });
@@ -98,27 +100,38 @@ public final class SeriesActivity extends Activity {
     }
     private void render() {
         header.removeAllViews(); header.setPadding(0,0,0,0); if(!television && details.cover().isEmpty() && details.backdrop().isEmpty()) header.addView(new View(this),new LinearLayout.LayoutParams(-1,dp(52)));
-        FrameLayout hero=new FrameLayout(this); hero.setBackgroundColor(Ui.SURFACE); int heroHeight=television?dp(410):Math.min(dp(260),Math.max(dp(160),getResources().getDisplayMetrics().widthPixels*9/16)); hero.setMinimumHeight(heroHeight);
-        ImageView artwork=new ImageView(this); artwork.setScaleType(details.backdrop().isEmpty()?ImageView.ScaleType.FIT_CENTER:ImageView.ScaleType.CENTER_CROP); hero.addView(artwork,new FrameLayout.LayoutParams(-1,-1));
+        FrameLayout hero=new FrameLayout(this); hero.setBackgroundColor(Ui.SURFACE); int heroHeight=television?Math.max(dp(410),Math.min(getResources().getDisplayMetrics().heightPixels-dp(120),Math.min(dp(230),getResources().getDisplayMetrics().widthPixels/5)*3/2+dp(64))):Math.min(dp(260),Math.max(dp(160),getResources().getDisplayMetrics().widthPixels*9/16)); hero.setMinimumHeight(heroHeight);
+        ImageView artwork=new ImageView(this); artwork.setScaleType(details.backdrop().isEmpty()&&!television?ImageView.ScaleType.FIT_CENTER:ImageView.ScaleType.CENTER_CROP); if(television) { artwork.setAlpha(details.backdrop().isEmpty()?.18f:.35f); hero.setBackgroundColor(Ui.BG); } hero.addView(artwork,new FrameLayout.LayoutParams(-1,-1));
         ImageLoader.get(this).load(details.backdrop().isEmpty()?details.cover():details.backdrop(),artwork,getResources().getDisplayMetrics().widthPixels,heroHeight);
-        View scrim=new View(this); scrim.setBackground(new GradientDrawable(television?GradientDrawable.Orientation.LEFT_RIGHT:GradientDrawable.Orientation.TOP_BOTTOM,television?new int[]{Ui.BG,0xDD0E0F11,0x220E0F11}:new int[]{0x220E0F11,0x110E0F11,Ui.BG})); hero.addView(scrim,new FrameLayout.LayoutParams(-1,-1));
-        LinearLayout copy=column(); copy.setPadding(dp(television?32:18),dp(television?58:0),dp(television?32:18),dp(18));
-        TextView name=text(details.title(),television?30:26,Ui.TEXT); name.setTypeface(null,Typeface.BOLD); name.setMaxLines(television?2:3); copy.addView(name);
-        List<String> meta=new ArrayList<>(); if(!details.year().isEmpty()) meta.add(details.year()); if(!details.rating().isEmpty()&&!details.rating().equals("0")) meta.add("★ "+details.rating()); if(!details.seasons().isEmpty()) meta.add(details.seasons().size()==1?"1 sezon":details.seasons().size()+((details.seasons().size()%10>=2 && details.seasons().size()%10<=4 && (details.seasons().size()%100<12 || details.seasons().size()%100>14))?" sezony":" sezonów"));
-        if(!meta.isEmpty()) { TextView info=text(android.text.TextUtils.join("   ·   ",meta),television?16:14,Ui.MUTED); info.setPadding(0,dp(10),0,dp(4)); copy.addView(info); }
+        View scrim=new View(this); scrim.setBackground(new GradientDrawable(television?GradientDrawable.Orientation.LEFT_RIGHT:GradientDrawable.Orientation.TOP_BOTTOM,television?new int[]{0xF20B0C0F,0xCC0B0C0F,0x990B0C0F}:new int[]{0x220E0F11,0x110E0F11,Ui.BG})); hero.addView(scrim,new FrameLayout.LayoutParams(-1,-1));
+        LinearLayout copy=column(); copy.setPadding(television?dp(36):dp(18),0,dp(television?0:18),dp(television?0:18));
+        TextView name=text(details.title(),television?28:26,Ui.TEXT); name.setTypeface(null,Typeface.BOLD); name.setMaxLines(television?2:3); copy.addView(name);
+        List<String> meta=new ArrayList<>(); if(!details.year().isEmpty()) meta.add(details.year()); if(!details.rating().isEmpty()&&!details.rating().equals("0")) meta.add("★ "+MovieActivity.rating(details.rating())); if(!details.seasons().isEmpty()) meta.add(details.seasons().size()==1?"1 sezon":details.seasons().size()+((details.seasons().size()%10>=2 && details.seasons().size()%10<=4 && (details.seasons().size()%100<12 || details.seasons().size()%100>14))?" sezony":" sezonów"));
+        if(!meta.isEmpty()) { TextView info=text(android.text.TextUtils.join("   ·   ",meta),television?17:14,television?Ui.TV_GOLD:Ui.MUTED); info.setPadding(0,dp(10),0,dp(4)); copy.addView(info); }
         LinearLayout actions=new LinearLayout(this); actions.setPadding(0,dp(14),0,dp(10));
         play=button("▶  Odtwórz"); if(!television) Ui.primary(play); else Ui.televisionButton(play,true); play.setContentDescription("Odtwórz serial"); play.setOnClickListener(v -> { if(next!=null) play(next); });
-        LinearLayout.LayoutParams primary=new LinearLayout.LayoutParams(0,dp(52),1); primary.rightMargin=dp(10); actions.addView(play,primary);
-        star=button("+  Moja lista"); star.setTextSize(television?17:14); star.setOnClickListener(v -> toggleFavorite()); actions.addView(star,new LinearLayout.LayoutParams(dp(television?154:126),dp(52))); copy.addView(actions);
+        LinearLayout.LayoutParams primary=television?new LinearLayout.LayoutParams(dp(196),dp(44)):new LinearLayout.LayoutParams(0,dp(52),1); primary.rightMargin=dp(television?12:10); actions.addView(play,primary);
+        star=button("+  Moja lista"); star.setTextSize(television?15:14); star.setOnClickListener(v -> toggleFavorite()); actions.addView(star,new LinearLayout.LayoutParams(dp(television?176:126),dp(television?44:52))); copy.addView(actions);
         playHint=text("",television?15:13,Ui.MUTED); copy.addView(playHint);
-        TextView synopsis=text(details.overview().isEmpty()?"Opis nie został udostępniony przez dostawcę.":details.overview(),television?17:15,Ui.TEXT); synopsis.setMaxLines(television?2:4); synopsis.setEllipsize(TextUtils.TruncateAt.END); synopsis.setLineSpacing(dp(3),1); synopsis.setPadding(0,dp(14),0,0); copy.addView(synopsis);
-        if(!details.overview().isEmpty()) { synopsis.setContentDescription("Opis serialu. Wybierz, aby przeczytać całość."); synopsis.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle(details.title()).setMessage(details.overview()).setPositiveButton("Zamknij",null).show()); }
-        if(!television && !details.genre().isEmpty()) { TextView genre=text(details.genre(),television?15:13,Ui.MUTED); genre.setPadding(0,dp(12),0,0); copy.addView(genre); }
-        if(television) { FrameLayout.LayoutParams infoSize=new FrameLayout.LayoutParams(Math.max(dp(420),getResources().getDisplayMetrics().widthPixels/2),-2,Gravity.LEFT); hero.addView(copy,infoSize); }
+        TextView synopsis=text(details.overview().isEmpty()?"Opis nie został udostępniony przez dostawcę.":details.overview(),television?18:15,Ui.TEXT); synopsis.setMaxLines(television?4:4); synopsis.setEllipsize(TextUtils.TruncateAt.END); synopsis.setLineSpacing(dp(3),1); synopsis.setPadding(0,dp(14),0,0); copy.addView(synopsis);
+        if(!details.overview().isEmpty()) { synopsis.setContentDescription("Opis serialu. Wybierz, aby przeczytać całość."); synopsis.setOnClickListener(v -> new Ui.Dialog(this).setTitle(details.title()).setMessage(details.overview()).setPositiveButton("Zamknij",null).show()); }
+        if(!details.genre().isEmpty()) { TextView genre=text(details.genre(),television?15:13,Ui.MUTED); genre.setPadding(0,dp(12),0,0); copy.addView(genre); }
+        if(television) {
+            // Same order as film details: facts, genre, synopsis, then the actions and where playback resumes.
+            if(actions.getParent()==copy) { copy.removeView(actions); copy.removeView(playHint); actions.setPadding(0,dp(16),0,dp(6)); copy.addView(actions); copy.addView(playHint); }
+        }
+        if(television) {
+            // Same symmetric layout as film details: poster on the left, one readable column on the right, both vertically centred.
+            int posterWidth=Math.min(dp(230),getResources().getDisplayMetrics().widthPixels/5);
+            LinearLayout layout=new LinearLayout(this); layout.setGravity(Gravity.CENTER_VERTICAL); layout.setPadding(dp(48),dp(40),dp(48),dp(24));
+            FrameLayout poster=new FrameLayout(this); poster.setBackground(Ui.shape(this,Ui.TV_CARD,12,Ui.TV_LINE)); poster.setClipToOutline(true);
+            ImageView cover=new ImageView(this); cover.setScaleType(ImageView.ScaleType.CENTER_CROP); poster.addView(cover,new FrameLayout.LayoutParams(-1,-1)); ImageLoader.get(this).load(details.cover().isEmpty()?source.logo():details.cover(),cover,posterWidth,posterWidth*3/2);
+            layout.addView(poster,new LinearLayout.LayoutParams(posterWidth,posterWidth*3/2)); layout.addView(copy,new LinearLayout.LayoutParams(0,-2,1)); hero.addView(layout,new FrameLayout.LayoutParams(-1,-1));
+        }
         if(television || !details.cover().isEmpty() || !details.backdrop().isEmpty()) header.addView(hero,new LinearLayout.LayoutParams(-1,heroHeight)); if(!television) header.addView(copy);
-        Button back=back(); if(!television) back.setVisibility(View.GONE); FrameLayout.LayoutParams backSize=new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.TOP|Gravity.LEFT); backSize.leftMargin=dp(television?26:14); backSize.topMargin=dp(12); hero.addView(back,backSize);
-        TextView brand=text(Ui.BRAND,12,Ui.ACCENT); if(!television) brand.setVisibility(View.GONE); brand.setTypeface(null,Typeface.BOLD); FrameLayout.LayoutParams brandSize=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.RIGHT); brandSize.rightMargin=dp(18); brandSize.topMargin=dp(26); hero.addView(brand,brandSize);
-        LinearLayout seasonBar=new LinearLayout(this); seasonBar.setPadding(dp(television?32:18),dp(16),dp(television?32:18),dp(8)); seasonBar.setGravity(Gravity.CENTER_VERTICAL);
+        Button back=back(); back.setVisibility(View.GONE); /* Back key on TV, system back on phones */ FrameLayout.LayoutParams backSize=new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.TOP|Gravity.LEFT); backSize.leftMargin=dp(television?26:14); backSize.topMargin=dp(12); hero.addView(back,backSize);
+        TextView brand=text(Ui.BRAND,12,Ui.ACCENT); brand.setVisibility(View.GONE); brand.setTypeface(null,Typeface.BOLD); FrameLayout.LayoutParams brandSize=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.RIGHT); brandSize.rightMargin=dp(18); brandSize.topMargin=dp(26); hero.addView(brand,brandSize);
+        LinearLayout seasonBar=new LinearLayout(this); seasonBar.setPadding(dp(television?48:18),dp(16),dp(television?48:18),dp(8)); seasonBar.setGravity(Gravity.CENTER_VERTICAL);
         TextView label=text("Odcinki",television?24:20,Ui.TEXT); label.setTypeface(null,Typeface.BOLD); seasonBar.addView(label,new LinearLayout.LayoutParams(0,-2,1));
         seasonButton=null;
         if(!details.seasons().isEmpty()) {
@@ -128,7 +141,7 @@ public final class SeriesActivity extends Activity {
                     TextView only=text(details.seasons().get(0).title(),16,Ui.MUTED); only.setGravity(Gravity.CENTER); only.setPadding(dp(14),0,dp(14),0); only.setBackground(Ui.shape(this,Ui.SURFACE,10,Ui.BORDER)); only.setContentDescription(only.getText()+", jedyny sezon"); seasonBar.addView(only,new LinearLayout.LayoutParams(dp(148),dp(48)));
                 } else {
                     seasonButton=button(details.seasons().get(selectedSeason).title()+"  ▾"); seasonButton.setTextColor(Ui.TEXT); seasonButton.setBackground(Ui.touch(this,Ui.SURFACE_HIGH,10,Ui.BORDER)); seasonButton.setContentDescription("Wybierz sezon"); seasonBar.addView(seasonButton,new LinearLayout.LayoutParams(dp(164),dp(48)));
-                    seasonButton.setOnClickListener(v -> { String[] names=new String[details.seasons().size()]; for(int i=0;i<names.length;i++) names[i]=details.seasons().get(i).title(); new AlertDialog.Builder(this).setTitle("Wybierz sezon").setSingleChoiceItems(names,selectedSeason,(dialog,index) -> { selectSeason(index); dialog.dismiss(); }).setNegativeButton("Zamknij",null).show(); });
+                    seasonButton.setOnClickListener(v -> { String[] names=new String[details.seasons().size()]; for(int i=0;i<names.length;i++) names[i]=details.seasons().get(i).title(); new Ui.Dialog(this).setTitle("Wybierz sezon").setSingleChoiceItems(names,selectedSeason,(dialog,index) -> { selectSeason(index); dialog.dismiss(); }).setNegativeButton("Zamknij",null).show(); });
                 }
             } else {
             Spinner seasons=new Spinner(this,television?Spinner.MODE_DIALOG:Spinner.MODE_DROPDOWN); seasons.setPrompt("Wybierz sezon"); seasons.setFocusable(true); seasons.setFocusableInTouchMode(television); seasons.setContentDescription("Wybierz sezon"); seasons.setBackground(Ui.touch(this,Ui.SURFACE_HIGH,10,Ui.BORDER));
@@ -159,7 +172,7 @@ public final class SeriesActivity extends Activity {
         EpisodeRow holder;
         if(reused!=null && reused.getTag() instanceof EpisodeRow) holder=(EpisodeRow)reused.getTag();
         else {
-            holder=new EpisodeRow(); holder.row=new LinearLayout(this); holder.row.setGravity(Gravity.TOP); holder.row.setPadding(dp(television?32:18),dp(10),dp(television?32:18),dp(10)); holder.row.setMinimumHeight(dp(television?146:96)); holder.row.setBackground(Ui.touch(this,Ui.BG,10,Ui.BORDER)); holder.row.setFocusable(television); holder.row.setFocusableInTouchMode(television); holder.row.setClickable(true); holder.row.setTag(holder);
+            holder=new EpisodeRow(); holder.row=new LinearLayout(this); holder.row.setGravity(Gravity.TOP); holder.row.setPadding(dp(television?48:18),dp(10),dp(television?48:18),dp(10)); holder.row.setMinimumHeight(dp(television?146:96)); holder.row.setBackground(Ui.touch(this,Ui.BG,10,Ui.BORDER)); holder.row.setFocusable(television); holder.row.setFocusableInTouchMode(television); holder.row.setClickable(true); holder.row.setTag(holder);
             FrameLayout thumb=new FrameLayout(this); thumb.setBackground(Ui.shape(this,Ui.SURFACE_HIGH,8,0)); thumb.setClipToOutline(true); int width=dp(television?220:128),height=width*9/16;
             holder.image=new ImageView(this); thumb.addView(holder.image,new FrameLayout.LayoutParams(-1,-1)); TextView icon=text("▶",television?26:20,Ui.TEXT); icon.setGravity(Gravity.CENTER); icon.setShadowLayer(dp(4),0,0,0xFF000000); thumb.addView(icon,new FrameLayout.LayoutParams(-1,-1));
             holder.progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal); holder.progress.setMax(1000); holder.progress.setProgressTintList(ColorStateList.valueOf(Ui.TEXT)); thumb.addView(holder.progress,new FrameLayout.LayoutParams(-1,dp(4),Gravity.BOTTOM)); holder.row.addView(thumb,new LinearLayout.LayoutParams(width,height));

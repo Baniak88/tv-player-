@@ -18,7 +18,11 @@ final class PlaybackAudio {
                 // Without Context, capabilities stay explicitly PCM instead of following an HDMI broadcast.
                 return pcm?new DefaultAudioSink.Builder().setAudioCapabilities(AudioCapabilities.DEFAULT_AUDIO_CAPABILITIES).setAudioProcessors(new AudioProcessor[]{mixer()}).build():super.buildAudioSink(ctx,floatOutput,playbackParams);
             }
-        }.setEnableDecoderFallback(true);
+        }.setEnableDecoderFallback(true)
+            // FFmpeg decodes audio the device has no decoder for (Dolby AC-3/E-AC-3, MP2, DTS) instead of playing silence.
+            // Fallback only: platform decoders stay first (AAC in TS needs them), and in PCM mode Dolby is not passed
+            // through, so the FFmpeg renderer picks it up and outputs plain stereo.
+            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON);
     }
     static ChannelMixingAudioProcessor mixer() {
         ChannelMixingAudioProcessor mixer=new ChannelMixingAudioProcessor();

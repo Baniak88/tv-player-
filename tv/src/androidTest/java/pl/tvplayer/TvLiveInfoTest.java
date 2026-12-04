@@ -43,9 +43,10 @@ public class TvLiveInfoTest {
         Channel channel=new Channel("Kanał demonstracyjny",server.url("/audio.mkv").toString(),"","","tv");
         GuideRepository.get(context()).acceptStream(channel,Arrays.asList(new Guide.Program("Wieczorny seans","",now-300,now+1500,""),new Guide.Program("Następna audycja","",now+1500,now+3000,"")));
         start(true); TvLiveInfoBar bar=(TvLiveInfoBar)field(activity,"liveInfo"); assertNotNull(bar);
-        infoKey(KeyEvent.KEYCODE_INFO); waitFor("Current programme missing",() -> find(activity.getWindow().getDecorView(),"Teraz  "+clock(now-300)+"–"+clock(now+1500)+"  Wieczorny seans")!=null);
-        assertNotNull(find(activity.getWindow().getDecorView(),"Następnie  "+clock(now+1500)+"  Następna audycja"));
-        instrument().runOnMainSync(() -> { android.widget.ProgressBar progress=(android.widget.ProgressBar)bar.getChildAt(2); assertTrue(progress.getProgress()>100 && progress.getProgress()<300); });
+        infoKey(KeyEvent.KEYCODE_INFO); waitFor("Current programme missing",() -> find(activity.getWindow().getDecorView(),"Wieczorny seans")!=null);
+        assertNotNull(find(activity.getWindow().getDecorView(),clock(now-300)+" – "+clock(now+1500))); assertNotNull(find(activity.getWindow().getDecorView(),"TERAZ")); assertNotNull(find(activity.getWindow().getDecorView(),"POTEM"));
+        assertNotNull(find(activity.getWindow().getDecorView(),"Następna audycja")); assertNotNull(find(activity.getWindow().getDecorView(),clock(now+1500)));
+        instrument().runOnMainSync(() -> { android.widget.ProgressBar progress; try { progress=(android.widget.ProgressBar)field(bar,"progress"); } catch(Exception e) { throw new AssertionError(e); } assertTrue(progress.getProgress()>100 && progress.getProgress()<300); });
         instrument().runOnMainSync(() -> { View root=activity.getWindow().getDecorView(); Bitmap bitmap=Bitmap.createBitmap(root.getWidth(),root.getHeight(),Bitmap.Config.ARGB_8888); root.draw(new Canvas(bitmap)); try(FileOutputStream out=context().openFileOutput("tv096-live-info.png",0)) { bitmap.compress(Bitmap.CompressFormat.PNG,100,out); } catch(IOException e) { throw new AssertionError(e); } finally { bitmap.recycle(); } });
         // Rendering/compressing the screenshot on TCG can outlast the normal auto-hide timer.
         infoKey(KeyEvent.KEYCODE_INFO); assertEquals(View.VISIBLE,bar.getVisibility());
@@ -53,6 +54,8 @@ public class TvLiveInfoTest {
         instrument().runOnMainSync(() -> activity.onWindowFocusChanged(true)); assertEquals("Window focus must not reopen a dismissed overlay",View.GONE,bar.getVisibility());
         infoKey(KeyEvent.KEYCODE_INFO); assertEquals(View.VISIBLE,bar.getVisibility());
         infoKey(KeyEvent.KEYCODE_BACK); assertFalse(activity.isFinishing()); assertEquals(View.GONE,bar.getVisibility());
+        // Right opens the player options during live TV (the Fire TV remote's Menu key is easy to miss).
+        infoKey(KeyEvent.KEYCODE_DPAD_RIGHT); waitFor("Right must open live options",() -> node("Ścieżka audio")!=null); key(KeyEvent.KEYCODE_BACK); waitFor("Options must close",activity::hasWindowFocus); assertFalse(activity.isFinishing());
         infoKey(KeyEvent.KEYCODE_DPAD_CENTER); instrument().runOnMainSync(() -> bar.guide(new GuideRepository.Data(Collections.emptyList(),"",""))); assertNotNull(find(activity.getWindow().getDecorView(),"Brak bieżącego EPG od dostawcy"));
         ExoPlayer current=player(); check("Live fixture not seekable",current::isCurrentMediaItemSeekable);
         instrument().runOnMainSync(() -> { current.pause(); current.seekTo(5000); });
@@ -60,7 +63,7 @@ public class TvLiveInfoTest {
         infoKey(KeyEvent.KEYCODE_MEDIA_REWIND); check("Remote rewind failed",() -> Math.abs(current.getCurrentPosition()-5000)<500);
         assertTrue("Media seek keys stole focus",activity.hasWindowFocus());
     }
-    @Test public void pcmModeSelectsAndDecodesAacAndSurvivesPlayerRecreation() throws Exception {
+    @Test public void pcmModeDecodesDolbyDefaultTrackAndSurvivesPlayerRecreation() throws Exception {
         androidx.media3.common.audio.ChannelMixingAudioProcessor mixer=PlaybackAudio.mixer();
         mixer.configure(new androidx.media3.common.audio.AudioProcessor.AudioFormat(48000,6,C.ENCODING_PCM_16BIT)); mixer.flush();
         java.nio.ByteBuffer sample=java.nio.ByteBuffer.allocateDirect(12).order(java.nio.ByteOrder.nativeOrder());
@@ -71,9 +74,13 @@ public class TvLiveInfoTest {
         ExoPlayer current=player(); assertNotSame(before,current); assertTrue(PlaybackAudio.pcm(context()));
         check("PCM change lost paused position",() -> !current.getPlayWhenReady() && Math.abs(current.getCurrentPosition()-5000)<500);
         instrument().runOnMainSync(current::play);
-        check("PCM path did not decode AAC",() -> current.getAudioFormat()!=null && MimeTypes.AUDIO_AAC.equals(current.getAudioFormat().sampleMimeType) && current.getAudioDecoderCounters()!=null && current.getAudioDecoderCounters().renderedOutputBufferCount>0);
+        // The fixture's default track is Polish AC-3; with the bundled FFmpeg decoder it is now played in PCM mode
+        // instead of falling back to the English AAC track.
+        // Media3 normalises the Matroska "pol" tag to "pl".
+        try { check("PCM path did not decode the default Polish AC-3 track",() -> current.getAudioFormat()!=null && MimeTypes.AUDIO_AC3.equals(current.getAudioFormat().sampleMimeType) && current.getAudioFormat().language!=null && current.getAudioFormat().language.startsWith("pl") && current.getAudioDecoderCounters()!=null && current.getAudioDecoderCounters().renderedOutputBufferCount>0); }
+        catch(AssertionError e) { String[] state={""}; instrument().runOnMainSync(() -> state[0]=String.valueOf(current.getAudioFormat())+" counters="+(current.getAudioDecoderCounters()==null?"none":current.getAudioDecoderCounters().renderedOutputBufferCount)); throw new AssertionError(e.getMessage()+" · "+state[0]); }
         instrument().runOnMainSync(() -> assertEquals(2,current.getTrackSelectionParameters().maxAudioChannelCount));
-        close(activity); activity=null; start(false); ExoPlayer restored=player(); check("Saved PCM mode not applied",() -> restored.getAudioFormat()!=null && MimeTypes.AUDIO_AAC.equals(restored.getAudioFormat().sampleMimeType));
+        close(activity); activity=null; start(false); ExoPlayer restored=player(); check("Saved PCM mode not applied",() -> restored.getAudioFormat()!=null && MimeTypes.AUDIO_AC3.equals(restored.getAudioFormat().sampleMimeType));
     }
     private String clock(long time) { return java.time.format.DateTimeFormatter.ofPattern("HH:mm").withZone(java.time.ZoneId.systemDefault()).format(java.time.Instant.ofEpochSecond(time)); }
     @After public void cleanup() throws Exception { close(activity); PlaybackAudio.pcm(context(),false); if(server!=null) server.shutdown(); }
