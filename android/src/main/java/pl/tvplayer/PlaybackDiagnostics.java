@@ -29,6 +29,8 @@ final class PlaybackDiagnostics implements AnalyticsListener {
     private static final long SAMPLE_INTERVAL_MS=2000;
     private static final ArrayDeque<String> lines=new ArrayDeque<>();
     private static final Pattern TOKEN=Pattern.compile("[a-zA-Z0-9._+-]{1,96}");
+    /** Only standard codec strings ("avc1.7A0028", "hvc1.2.4.L120.B0"); anything else could be provider text. */
+    private static final Pattern CODECS=Pattern.compile("(?:avc[1-4]|hvc1|hev1|av01|vp0[89]|dv[ah][e1v]|mp4v|mp4a)(?:\\.[0-9A-Za-z]{1,8}){0,6}");
     private static long startedAt;
     private static int nextPlayerId,captureId;
     private static boolean capturing;
@@ -152,7 +154,7 @@ final class PlaybackDiagnostics implements AnalyticsListener {
         String mime=diagnosticMime(format.sampleMimeType);
         String color=format.colorInfo==null?"":" color_space="+format.colorInfo.colorSpace
             +" color_range="+format.colorInfo.colorRange+" color_transfer="+format.colorInfo.colorTransfer;
-        String codecs=format.codecs!=null && TOKEN.matcher(format.codecs).matches()?" codecs="+format.codecs:"";
+        String codecs=format.codecs!=null && CODECS.matcher(format.codecs).matches()?" codecs="+format.codecs:"";
         return "mime="+mime+codecs+" width="+format.width+" height="+format.height
             +" fps="+format.frameRate+" bitrate="+format.bitrate+" rotation="+format.rotationDegrees+color;
     }

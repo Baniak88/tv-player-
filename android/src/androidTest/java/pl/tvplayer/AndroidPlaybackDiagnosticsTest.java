@@ -22,6 +22,8 @@ public class AndroidPlaybackDiagnosticsTest {
                 diagnostics.onVideoDecoderInitialized(null,"c2.android.avc.decoder",0,15);
                 diagnostics.onVideoInputFormatChanged(null,new Format.Builder().setSampleMimeType("video/private-label")
                     .setCodecs("provider-secret").setLabel("private-channel").setWidth(1920).setHeight(1080).build(),null);
+                diagnostics.onVideoInputFormatChanged(null,new Format.Builder().setSampleMimeType("video/avc")
+                    .setCodecs("avc1.7A0028").setWidth(1920).setHeight(1080).build(),null);
                 diagnostics.onPlayerError(null,new PlaybackException("https://host/user/password/1.ts",null,2001));
                 diagnostics.sample();
                 PlaybackDiagnostics.mark(PlaybackDiagnostics.Symptom.BLACK_WITH_AUDIO);
@@ -31,6 +33,8 @@ public class AndroidPlaybackDiagnosticsTest {
                 assertEquals(report,PlaybackDiagnostics.snapshot());
                 assertTrue(report.contains("c2.android.avc.decoder"));
                 assertTrue(report.contains("width=1920 height=1080"));
+                assertTrue(report.contains("codecs=avc1.7A0028"));
+                assertTrue(report.contains("decoders="));
                 assertTrue(report.contains("player_error code=2001"));
                 assertTrue(report.contains("BLACK_WITH_AUDIO"));
                 assertFalse(report.contains("provider-secret"));
