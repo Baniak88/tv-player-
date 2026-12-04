@@ -30,7 +30,7 @@ jobs:
         run: |
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs android/build/outputs/apk/debug/android-debug.apk
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging android/build/outputs/apk/debug/android-debug.apk | tee android-package.txt
-          grep -q "name='pl.tvplayer.preview' versionCode='55' versionName='0.9.38-android'" android-package.txt
+          grep -q "name='pl.tvplayer.preview' versionCode='56' versionName='2.0'" android-package.txt
           grep -q "launchable-activity: name='pl.tvplayer.TvActivity'" android-package.txt
       - uses: actions/upload-artifact@v4
         with:
