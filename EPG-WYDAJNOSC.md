@@ -1,4 +1,6 @@
-# Szybsze kanały i poprawki EPG (telefon, Android TV / Fire TV, Samsung)
+# Wersja 2.0 — szybsze kanały i poprawki EPG (telefon, Android TV / Fire TV, Samsung)
+
+Android (telefon): **2.0**, versionCode 31, pakiet `pl.tvplayer.preview`. Fire TV / Android TV: **2.0**, versionCode 8, pakiet `pl.tvplayer.television`. Ten sam podpis preview – instaluje się jako aktualizacja bez usuwania biblioteki.
 
 ## Szybsze ładowanie kanałów
 - Xtream (telefon i TV): logowanie, listy bukietów oraz katalogi TV/filmów/seriali są pobierane równolegle zamiast 7 zapytań po kolei. W TV sprawdzenie konta i bukiety idą jednocześnie, a katalog startuje zaraz po zaakceptowaniu logowania.
