@@ -43,6 +43,7 @@ jobs:
   install-smoke:
     needs: build
     runs-on: ubuntu-latest
+    permissions: {contents: write}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -59,6 +60,20 @@ jobs:
           disable-animations: true
           ram-size: 2048M
           script: bash scripts/smoke-android-firestick.sh
+      - name: Save phone layout previews
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          for image in android-tv-smoke-output/*.png; do
+            [ -s "$image" ] || continue
+            head -c 8 "$image" | od -An -tx1 | grep -q '89 50 4e 47' || continue
+            name=$(basename "$image" .png)
+            python3 -c 'import base64,json,sys; print(json.dumps({"encoding":"base64","content":base64.b64encode(open(sys.argv[1],"rb").read()).decode()}))' "$image" > "/tmp/$name.json"
+            ref=$(gh api "repos/$GH_REPO/git/blobs" --input "/tmp/$name.json" --jq '.sha' || true)
+            echo "UI_PREVIEW $name $ref"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: Android-FireStick-test-report, path: android-tv-smoke-output/, retention-days: 5}
