@@ -18,7 +18,9 @@ final class PlaybackSettings {
         // Start and resume as quickly as before (1.5 s / 3.5 s), but keep a much larger cushion (30-60 s) once playing so
         // short provider hiccups are absorbed without the picture stopping.
         return new DefaultLoadControl.Builder().setBufferDurationsMs(live?(weak?40000:30000):maxBufferMs,maxBufferMs,weak?4000:1500,weak?6000:3500)
-            .setTargetBufferBytes(72*1024*1024).setPrioritizeTimeOverSizeThresholds(false).setBackBuffer(10000,true).build();
+            .setTargetBufferBytes(72*1024*1024).setPrioritizeTimeOverSizeThresholds(false)
+            // Films keep the last 30 s: rewinding inside it needs no new connection, which the provider may refuse (HTTP 458).
+            .setBackBuffer(live?10000:30000,true).build();
     }
     static TrackSelectionParameters tracks(Context context,TrackSelectionParameters current) {
         boolean weak=weakInternet(context);

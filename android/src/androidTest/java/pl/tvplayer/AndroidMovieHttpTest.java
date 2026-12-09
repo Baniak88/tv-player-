@@ -77,6 +77,32 @@ public class AndroidMovieHttpTest {
         waitFor("The error panel omitted the real HTTP status",() -> { try { return ((android.widget.TextView)field(player,"message")).getText().toString().contains("HTTP 401"); } catch(Exception e) { return false; } });
         assertFalse(((android.widget.TextView)field(player,"message")).getText().toString().contains("private-test-marker"));
     }
+    @Test public void forwardSeekContinuesOnTheOpenConnectionInsteadOfReconnecting() throws Exception {
+        byte[] data=new byte[1024*1024]; for(int i=0;i<data.length;i++) data[i]=(byte)(i*31+i/7);
+        AtomicInteger requests=new AtomicInteger();
+        server.setDispatcher(new Dispatcher() { public MockResponse dispatch(RecordedRequest request) {
+            requests.incrementAndGet(); String range=request.getHeader("Range"); int offset=range==null?0:Integer.parseInt(range.substring(6).split("-")[0]);
+            MockResponse response=new MockResponse().setHeader("Content-Type","video/mp2t").setHeader("Accept-Ranges","bytes").setBody(new okio.Buffer().write(data,offset,data.length-offset));
+            return range==null?response:response.setResponseCode(206).setHeader("Content-Range","bytes "+offset+"-"+(data.length-1)+"/"+data.length);
+        }}); server.start();
+        String url=server.url("/series/episode.ts?ticket=one").toString();
+        SeekReuseDataSource source=new SeekReuseDataSource(new AndroidHttpSource());
+        assertEquals(data.length,source.open(new DataSpec(Uri.parse(url)))); readExactly(source,data,0,4096); source.close();
+        // The player closes the source when it seeks past its buffer, then asks for a later position of the same film.
+        assertEquals(data.length-300000,source.open(new DataSpec.Builder().setUri(url).setPosition(300000).build())); readExactly(source,data,300000,8192); source.close();
+        assertEquals("A forward seek must not open a second connection (panels answer HTTP 458)",1,requests.get());
+        // Going back cannot reuse the stream: the kept connection is closed first, then exactly one new request is made.
+        assertEquals(data.length-1000,source.open(new DataSpec.Builder().setUri(url).setPosition(1000).build())); readExactly(source,data,1000,2048); source.close();
+        assertEquals(2,requests.get());
+        // A kept connection is released shortly after the player stops asking (pause, leaving the player).
+        Thread.sleep(SeekReuseDataSource.KEEP_MS+1500);
+        assertEquals(data.length-500000,source.open(new DataSpec.Builder().setUri(url).setPosition(500000).build())); readExactly(source,data,500000,1024); source.close();
+        assertEquals(3,requests.get());
+    }
+    private static void readExactly(DataSource source,byte[] expected,int from,int length) throws IOException {
+        byte[] result=new byte[length]; int offset=0; while(offset<length) { int count=source.read(result,offset,length-offset); assertTrue(count>0); offset+=count; }
+        assertArrayEquals(Arrays.copyOfRange(expected,from,from+length),result);
+    }
     @Test public void aLargeRejectedRangeDoesNotDownloadTheMovieFromTheBeginning() throws Exception {
         server.setDispatcher(new Dispatcher() { public MockResponse dispatch(RecordedRequest request) { return new MockResponse().setResponseCode(416); } }); server.start(); AndroidHttpSource source=new AndroidHttpSource();
         try { source.open(new DataSpec.Builder().setUri(server.url("/movie.mp4").toString()).setPosition(4L*1024*1024).build()); fail("An expensive range fallback must not be attempted"); } catch(HttpDataSource.InvalidResponseCodeException denied) { assertEquals(416,denied.responseCode); } finally { source.close(); }

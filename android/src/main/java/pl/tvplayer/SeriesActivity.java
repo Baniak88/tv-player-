@@ -169,13 +169,14 @@ public final class SeriesActivity extends Activity {
     private WatchProgress.Entry entry(SeriesDetails.Episode episode) { return progressEntries.getOrDefault(episode.channel().url(),new WatchProgress.Entry(0,0,0,false)); }
     private boolean fallbackTitle(SeriesDetails.Episode episode) { return episode.title().equalsIgnoreCase("Odcinek "+episode.number()); }
     private static final class EpisodeRow {
-        LinearLayout row; ImageView image; ProgressBar progress; TextView name,metadata,plot; SeriesDetails.Episode bound;
+        LinearLayout row; ImageView image; ProgressBar progress; TextView name,metadata,plot; SeriesDetails.Episode bound; boolean wide;
     }
     private View episodeRow(SeriesDetails.Episode episode,View reused) {
         EpisodeRow holder;
-        if(reused!=null && reused.getTag() instanceof EpisodeRow) holder=(EpisodeRow)reused.getTag();
+        // After a rotation the list still offers rows built for the other orientation: build matching ones instead of mixing sizes.
+        if(reused!=null && reused.getTag() instanceof EpisodeRow && ((EpisodeRow)reused.getTag()).wide==wideDetails()) holder=(EpisodeRow)reused.getTag();
         else {
-            holder=new EpisodeRow(); holder.row=new LinearLayout(this); holder.row.setGravity(Gravity.TOP); holder.row.setPadding(dp(wideDetails()?48:18),dp(10),dp(wideDetails()?48:18),dp(10)); holder.row.setMinimumHeight(dp(wideDetails()?146:96)); holder.row.setBackground(Ui.touch(this,Ui.BG,10,Ui.BORDER)); holder.row.setFocusable(television); holder.row.setFocusableInTouchMode(television); holder.row.setClickable(true); holder.row.setTag(holder);
+            holder=new EpisodeRow(); holder.wide=wideDetails(); holder.row=new LinearLayout(this); holder.row.setGravity(Gravity.TOP); holder.row.setPadding(dp(wideDetails()?48:18),dp(10),dp(wideDetails()?48:18),dp(10)); holder.row.setMinimumHeight(dp(wideDetails()?146:96)); holder.row.setBackground(Ui.touch(this,Ui.BG,10,Ui.BORDER)); holder.row.setFocusable(television); holder.row.setFocusableInTouchMode(television); holder.row.setClickable(true); holder.row.setTag(holder);
             FrameLayout thumb=new FrameLayout(this); thumb.setBackground(Ui.shape(this,Ui.SURFACE_HIGH,8,0)); thumb.setClipToOutline(true); int width=dp(wideDetails()?220:128),height=width*9/16;
             holder.image=new ImageView(this); thumb.addView(holder.image,new FrameLayout.LayoutParams(-1,-1)); TextView icon=text("▶",wideDetails()?26:20,Ui.TEXT); icon.setGravity(Gravity.CENTER); icon.setShadowLayer(dp(4),0,0,0xFF000000); thumb.addView(icon,new FrameLayout.LayoutParams(-1,-1));
             holder.progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal); holder.progress.setMax(1000); holder.progress.setProgressTintList(ColorStateList.valueOf(Ui.TEXT)); thumb.addView(holder.progress,new FrameLayout.LayoutParams(-1,dp(4),Gravity.BOTTOM)); holder.row.addView(thumb,new LinearLayout.LayoutParams(width,height));

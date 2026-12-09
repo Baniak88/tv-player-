@@ -21,7 +21,9 @@ final class PlaybackSettings {
         // minute once the buffer was full, some panels dropped it, and the reconnect was refused with HTTP 458.
         int maxBufferMs=weak?90000:60000;
         return new DefaultLoadControl.Builder().setBufferDurationsMs(live?(weak?40000:30000):maxBufferMs,maxBufferMs,startBufferMs,weak?6000:3500)
-            .setTargetBufferBytes(72*1024*1024).setPrioritizeTimeOverSizeThresholds(false).setBackBuffer(10000,true).build();
+            .setTargetBufferBytes(live?72*1024*1024:96*1024*1024).setPrioritizeTimeOverSizeThresholds(false)
+            // Films keep the last 45 s: rewinding inside it needs no new connection, which the provider may refuse (HTTP 458).
+            .setBackBuffer(live?10000:45000,true).build();
     }
     static TrackSelectionParameters tracks(Context context,TrackSelectionParameters current) {
         boolean weak=weakInternet(context);

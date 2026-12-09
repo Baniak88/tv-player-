@@ -33,7 +33,8 @@ final class PlaybackNetwork {
 
     static DefaultMediaSourceFactory sources(Context context,Channel live) {
         DefaultDataSource.Factory upstream=new DefaultDataSource.Factory(context.getApplicationContext(),AndroidHttpSource::new);
-        DataSource.Factory media = upstream;
+        // Films and episodes: seeking forward keeps the single connection the provider allows (see SeekReuseDataSource).
+        DataSource.Factory media = () -> new SeekReuseDataSource(upstream.createDataSource());
         if (live != null) {
             GuideRepository guide = GuideRepository.get(context);
             media = () -> new EitDataSource(upstream.createDataSource(), live, guide);
