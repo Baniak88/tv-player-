@@ -16,6 +16,38 @@ public class PlayerActivity extends Activity {
     private ExoPlayer player;
     private Player.Listener playbackListener;
     private PlaybackRecovery recovery;
+    /**
+     * HTTP 458 on films and episodes: the panel still counts the previous connection of this account, sometimes for
+     * a minute or more after a dropped connection. Instead of a generic error after two quick retries, wait patiently
+     * with a countdown and reopen at the same position by itself (about two minutes in all).
+     */
+    private static final long[] VOD_SESSION_WAITS_MS={5000,10000,15000,20000,30000,30000};
+    private int vodSessionAttempts;
+    private long vodSessionDue;
+    private final Runnable allowVodRenewal=() -> vodSessionAttempts=0;
+    private final Runnable renewVod=new Runnable() {
+        @Override public void run() {
+            if(player==null || isFinishing() || !player.getPlayWhenReady() || httpStatus(player.getPlayerError())!=458) return;
+            long left=vodSessionDue-android.os.SystemClock.elapsedRealtime();
+            if(left>0) {
+                message.setText("Serwer dostawcy jeszcze nie zwolnił poprzedniego połączenia (HTTP 458).\nPonawiam za "
+                    +((left+999)/1000)+" s (próba "+vodSessionAttempts+" z "+VOD_SESSION_WAITS_MS.length+").");
+                infoHandler.postDelayed(this,Math.min(1000,left));
+                return;
+            }
+            reopenVod();
+        }
+    };
+    static int httpStatus(Throwable error) {
+        for(Throwable cause=error;cause!=null;cause=cause.getCause())
+            if(cause instanceof androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException response) return response.responseCode;
+        return 0;
+    }
+    private void reopenVod() {
+        if(player==null) return;
+        error.setVisibility(View.GONE);
+        player.seekTo(player.getCurrentPosition()); player.prepare(); player.play();
+    }
     private PlayerView view;
     private LinearLayout error;
     private TextView message,title;
@@ -110,7 +142,13 @@ public class PlayerActivity extends Activity {
         error.setBackgroundColor(0xEE141A27); error.setPadding(dp(24),dp(20),dp(24),dp(20));
         message=new TextView(this); message.setTextColor(-1); message.setTextSize(17); error.addView(message);
         Button retry=action("Spróbuj ponownie"); error.addView(retry);
-        retry.setOnClickListener(v -> { if(player!=null) { error.setVisibility(View.GONE); if(recovery!=null) recovery.retryNow(); else { player.prepare(); player.play(); } } });
+        retry.setOnClickListener(v -> {
+            if(player==null) return;
+            error.setVisibility(View.GONE);
+            // A manual retry after HTTP 458 reopens at once and gets the whole patient schedule again.
+            if(onDemand && httpStatus(player.getPlayerError())==458) { infoHandler.removeCallbacks(renewVod); vodSessionAttempts=0; reopenVod(); }
+            else if(recovery!=null) recovery.retryNow(); else { player.prepare(); player.play(); }
+        });
         error.setVisibility(View.GONE); root.addView(error,new FrameLayout.LayoutParams(-1,-2,Gravity.CENTER));
         rotation=new OrientationEventListener(this,android.hardware.SensorManager.SENSOR_DELAY_NORMAL) {
             @Override public void onOrientationChanged(int angle) {
@@ -406,7 +444,7 @@ public class PlayerActivity extends Activity {
         else {
             android.content.Context playbackContext=!television && !onDemand?getApplicationContext():this;
             ExoPlayer.Builder builder=new ExoPlayer.Builder(playbackContext,PlaybackAudio.renderers(this));
-            builder.setLoadControl(PlaybackSettings.loadControl(this));
+            builder.setLoadControl(PlaybackSettings.loadControl(this,!onDemand));
             builder.setMediaSourceFactory(PlaybackNetwork.sources(this,onDemand?null:liveChannel()));
             if(television || !onDemand) builder.setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),true).setHandleAudioBecomingNoisy(true);
             player=builder.build();
@@ -418,11 +456,31 @@ public class PlayerActivity extends Activity {
         if(!television && !onDemand) describeChannelButtons();
         playbackListener=new Player.Listener() {
             @Override public void onTracksChanged(Tracks tracks) { if(player==current && liveInfo!=null) liveInfo.audio(PlaybackAudio.description(tracks)); }
+            @Override public void onIsPlayingChanged(boolean playing) {
+                if(player!=current || !onDemand) return;
+                infoHandler.removeCallbacks(allowVodRenewal);
+                // A minute of real playback gives the next refusal the whole patient schedule again.
+                if(playing && vodSessionAttempts>0) infoHandler.postDelayed(allowVodRenewal,60000);
+            }
+            @Override public void onPlayWhenReadyChanged(boolean ready,int reason) {
+                if(!ready && player==current) infoHandler.removeCallbacks(renewVod); // paused: no reopening behind the viewer's back
+            }
             @Override public void onPlayerError(PlaybackException e) {
                 if(player!=current) return;
                 if(recovery!=null && recovery.handles(e)) return; // reconnecting silently; the picture comes back by itself
                 message.setText("Nie można odtworzyć materiału. Sprawdź internet, dostępność źródła lub kodeki urządzenia.\nKod: "+e.getErrorCodeName());
                 error.setVisibility(View.VISIBLE);
+                if(onDemand && current.getPlayWhenReady() && httpStatus(e)==458) {
+                    infoHandler.removeCallbacks(renewVod); infoHandler.removeCallbacks(allowVodRenewal);
+                    if(current.getContentPosition()>0) saveWatchProgress();
+                    if(vodSessionAttempts<VOD_SESSION_WAITS_MS.length) {
+                        vodSessionDue=android.os.SystemClock.elapsedRealtime()+VOD_SESSION_WAITS_MS[vodSessionAttempts++];
+                        renewVod.run();
+                    } else {
+                        message.setText("Serwer dostawcy nadal odrzuca połączenie (HTTP 458). Jeśli to konto ogląda coś na innym urządzeniu, "
+                            +"zatrzymaj tam odtwarzanie i wybierz „Spróbuj ponownie”. Miejsce w filmie jest zapamiętane.");
+                    }
+                }
             }
         }; player.addListener(playbackListener);
         recovery=new PlaybackRecovery(player,!onDemand,text -> {
@@ -529,7 +587,10 @@ public class PlayerActivity extends Activity {
         if(rotation!=null) rotation.disable(); guideWorker.shutdown(); super.onDestroy();
     }
     private void stopStreamObservation() { if(streamObserved) { GuideRepository.get(this).streamStopped(liveChannel()); streamObserved=false; } }
-    private void closeRecovery() { if(recovery!=null) { recovery.close(); recovery=null; } }
+    private void closeRecovery() {
+        infoHandler.removeCallbacks(renewVod); infoHandler.removeCallbacks(allowVodRenewal); vodSessionAttempts=0;
+        if(recovery!=null) { recovery.close(); recovery=null; }
+    }
     @Override protected void onSaveInstanceState(Bundle out) {
         if(adjustments!=null) adjustments.save(out);
         if(!onDemand && getIntent().getExtras()!=null) out.putBundle("live_channel",new Bundle(getIntent().getExtras()));
