@@ -457,7 +457,7 @@ public final class TvActivity extends Activity {
         split.addView(catalog,AndroidLayout.portrait(this)?new LinearLayout.LayoutParams(-1,0,1):new LinearLayout.LayoutParams(0,-1,1));
         if(section.equals("tv")) {
             livePreview=new LivePreview(this,!AndroidLayout.portrait(this),null,this::play,() -> { if(rows!=null) rows.notifyDataSetChanged(); },!AndroidLayout.portrait(this));
-            LinearLayout.LayoutParams previewSize=AndroidLayout.portrait(this)?new LinearLayout.LayoutParams(-1,dp(Math.min(280,AndroidLayout.width(this)*9/16+80))):new LinearLayout.LayoutParams(dp(Math.min(livePreview.televisionWidth(),Math.max(240,AndroidLayout.width(this)*36/100))),-1);
+            LinearLayout.LayoutParams previewSize=AndroidLayout.portrait(this)?new LinearLayout.LayoutParams(-1,dp(Math.min(280,AndroidLayout.width(this)*9/16+80))):new LinearLayout.LayoutParams(dp(Math.min(livePreview.televisionWidth(),Math.max(240,AndroidLayout.width(this)*(inlineTabs()?30:36)/100))),-1);
             if(AndroidLayout.portrait(this)) { previewSize.bottomMargin=dp(8); split.addView(livePreview.panel,0,previewSize); } else { previewSize.leftMargin=dp(14); split.addView(livePreview.panel,previewSize); }
             list.setNextFocusRightId(livePreview.controls().getId());
             livePreview.controls().setNextFocusLeftId(list.getId());

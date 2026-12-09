@@ -218,8 +218,11 @@ public final class TvActivity extends Activity {
             final int index=i; Button tab=button(labels[i],() -> { if(index==0) showHome(); else if(index<=3) open(new String[]{"tv","movie","series"}[index-1]); else if(index==4) { if(home) open("movie"); search(); } else if(home) homeOptions(); else catalogOptions(); });
             tab.setId(View.generateViewId()); tab.setTextSize(15); tab.setSingleLine(true); tab.setPadding(dp(14),0,dp(14),0); tab.setMinHeight(0); tab.setMinimumHeight(0);
             boolean active=home?i==0:i==1 && section.equals("tv") || i==2 && section.equals("movie") || i==3 && section.equals("series");
-            android.graphics.drawable.StateListDrawable background=new android.graphics.drawable.StateListDrawable(); background.addState(new int[]{android.R.attr.state_focused},Ui.shape(this,Ui.TEXT,20,0)); background.addState(new int[]{},Ui.shape(this,0,20,0)); tab.setBackground(background);
-            tab.setTextColor(new ColorStateList(new int[][]{new int[]{android.R.attr.state_focused},new int[]{}},new int[]{TV_BG,active?Ui.TEXT:Ui.MUTED})); tab.setTypeface(null,active?Typeface.BOLD:Typeface.NORMAL);
+            // The current section is gold with a short underline, so it reads at a glance from the sofa.
+            android.graphics.drawable.Drawable idle=Ui.shape(this,0,20,0);
+            if(active) { LayerDrawable marked=new LayerDrawable(new android.graphics.drawable.Drawable[]{Ui.shape(this,0,20,0),Ui.shape(this,Ui.TV_GOLD,2,0)}); marked.setLayerGravity(1,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL); marked.setLayerSize(1,dp(22),dp(3)); marked.setLayerInsetBottom(1,dp(1)); idle=marked; }
+            android.graphics.drawable.StateListDrawable background=new android.graphics.drawable.StateListDrawable(); background.addState(new int[]{android.R.attr.state_focused},Ui.shape(this,Ui.TEXT,20,0)); background.addState(new int[]{},idle); tab.setBackground(background);
+            tab.setTextColor(new ColorStateList(new int[][]{new int[]{android.R.attr.state_focused},new int[]{}},new int[]{TV_BG,active?Ui.TV_GOLD:Ui.MUTED})); tab.setTypeface(null,active?Typeface.BOLD:Typeface.NORMAL);
             LinearLayout.LayoutParams size=new LinearLayout.LayoutParams(-2,dp(36)); size.rightMargin=dp(8); navigation.addView(tab,size);
         }
         body.addView(navigation);

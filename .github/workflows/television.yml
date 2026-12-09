@@ -127,18 +127,18 @@ jobs:
           GH_REPO: ${{ github.repository }}
           SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          cp apk/debug/tv-debug.apk OKTV-Player-TV-2.1.1.apk
+          cp apk/debug/tv-debug.apk OKTV-Player-TV-2.2.apk
           # A fixed file name on the latest release gives Fire TV "Downloader" one permanent link:
           # https://github.com/<owner>/<repo>/releases/latest/download/OKTV-Player-TV.apk
           cp apk/debug/tv-debug.apk OKTV-Player-TV.apk
-          gh release delete v2.1.1-tv --yes --cleanup-tag || true
-          gh release create v2.1.1-tv --target "$SOURCE_SHA" --latest --title "OKTV Player TV 2.1.1" --notes "Poprawka filmów i seriali (ten sam wygląd). Dane filmu są pobierane równomiernie, bez długich przerw, po których serwer dostawcy mógł zamykać połączenie w połowie odcinka. Gdy serwer odpowiada HTTP 458 (nie zwolnił jeszcze poprzedniego połączenia), odtwarzacz cierpliwie czeka z odliczaniem (do ok. 2 minut) i sam wznawia od miejsca przerwania, zamiast pokazywać błąd. Zawiera wszystkie zmiany z 2.1. Aktualizacja bez odinstalowania."
-          gh release upload v2.1.1-tv OKTV-Player-TV.apk OKTV-Player-TV-2.1.1.apk bundle/OKTV-FireStick-Chromebook.zip
+          gh release delete v2.2-tv --yes --cleanup-tag || true
+          gh release create v2.2-tv --target "$SOURCE_SHA" --latest --title "OKTV Player TV 2.2" --notes "Filmy i seriale: pauza dłuższa niż 20 s zwalnia połączenie u dostawcy, więc wznowienie po pauzie działa bez błędu; po zerwaniu połączenia odtwarzacz w tle ponawia próby, a gdy serwer odpowiada HTTP 458, spokojnie czeka (do ok. 3,5 minuty) i sam wznawia od miejsca przerwania. Nawigacja: aktywna sekcja wyróżniona złotym kolorem i podkreśleniem, rzędy z napisem Zobacz więcej. Ten sam układ co 2.1. Aktualizacja bez odinstalowania."
+          gh release upload v2.2-tv OKTV-Player-TV.apk OKTV-Player-TV-2.2.apk bundle/OKTV-FireStick-Chromebook.zip
           # Keep the current TV release, 0.9.26 (previous, as a fallback), the 0.9.16 baseline the Android workflow verifies, Android releases
           # (cleaned by their own workflow) and the newest phone 1.x release; delete everything older with its tag.
           newest_phone=$(gh release list --limit 200 --json tagName --jq '[.[].tagName|select(test("^v1\\."))][0] // ""')
           gh release list --limit 200 --json tagName --jq '.[].tagName' | while read -r tag; do
-            case "$tag" in v2.1.1-tv|v2.1-tv|v0.9.26-tv-preview|v0.9.16-tv-preview|*-android|"$newest_phone") continue;; esac
+            case "$tag" in v2.2-tv|v2.1.1-tv|v0.9.26-tv-preview|v0.9.16-tv-preview|*-android|"$newest_phone") continue;; esac
             gh release delete "$tag" --yes --cleanup-tag || true
           done
 

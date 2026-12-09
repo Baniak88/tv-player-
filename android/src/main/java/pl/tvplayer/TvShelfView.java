@@ -52,10 +52,10 @@ final class TvShelfView extends RecyclerView {
     // Landscape home shows the three section tiles alone; the title banner belongs to film and series shelves.
     private int heroHeight() { return home()?(featured()!=null?dp(184):0):shortScreen()?0:dp(compact()?96:124); }
     // Three tiles share the full row width symmetrically (8dp row padding + 24dp gap around each tile).
-    private int tileWidth() { int width=getWidth()>0?getWidth()-getPaddingLeft()-getPaddingRight():getResources().getDisplayMetrics().widthPixels; return portrait()?Math.max(dp(92),(width-dp(24)-dp(12)*3)/3):width>0?Math.max(dp(180),(width-dp(96))/3):dp(compact()?232:272); }
-    private int tileHeight() { return dp(portrait()?100:shortScreen()?104:compact()?122:150); }
+    private int tileWidth() { int width=getWidth()>0?getWidth()-getPaddingLeft()-getPaddingRight():getResources().getDisplayMetrics().widthPixels; return portrait()?Math.max(dp(92),(width-dp(12)-dp(12)*3)/3):width>0?Math.max(dp(180),(width-dp(96))/3):dp(compact()?232:272); }
+    private int tileHeight() { return dp(portrait()?100:shortScreen()?114:compact()?122:150); }
     private int artworkHeight() { return dp(shortScreen()?120:compact()?144:180); }
-    private int cardsHeight() { return dp(shortScreen()?176:compact()?204:240); }
+    private int cardsHeight() { return dp(shortScreen()?188:compact()?204:240); }
     private TextView text(String value,int size,int color) { return Ui.text(getContext(),value,size,color); }
     private StateListDrawable cardBackground() {
         StateListDrawable states=new StateListDrawable(); GradientDrawable focused=Ui.shape(getContext(),Ui.SURFACE_HIGH,8,0); focused.setStroke(dp(3),Ui.TEXT);
@@ -67,7 +67,10 @@ final class TvShelfView extends RecyclerView {
         shelves=rows; if(anchor!=null) { selectedShelf=anchor.shelfKey(); selectedIndex=anchor.shelfIndex(); }
         if(shelves.stream().noneMatch(row -> row.key().equals(selectedShelf))) { selectedShelf=shelves.isEmpty()?"":shelves.get(0).key(); selectedIndex=0; }
         adapter.notifyDataSetChanged();
-        if(anchor!=null) vertical.scrollToPositionWithOffset(anchor.firstVisible(),anchor.top());
+        // The home banner was laid out at zero height before the library rows arrived; start at the very top then.
+        boolean banner=featured()!=null && (anchor==null || anchor.firstVisible()<=1);
+        if(banner && !focus && !keep) vertical.scrollToPositionWithOffset(0,0);
+        else if(anchor!=null) vertical.scrollToPositionWithOffset(anchor.firstVisible(),anchor.top());
         if((focus || keep) && !shelves.isEmpty()) focus(selectedShelf,selectedIndex,anchor);
     }
     Channel selected() { return selectedChannel; }
@@ -230,7 +233,7 @@ final class TvShelfView extends RecyclerView {
             Row row=(Row)holder; TvShelfCatalog.Shelf shelf=shelves.get(position-1); row.title.setText(shelf.title());
             boolean shortcuts=!shelf.channels().isEmpty() && shelf.channels().get(0).kind().equals("shortcut");
             // Section tiles sit centred as one symmetric group; content shelves start at the left edge.
-            row.header.setVisibility(shortcuts?GONE:VISIBLE); row.more.setOnClickListener(v -> actions.more(shelf)); ((LinearLayout)row.itemView).setGravity(shortcuts?Gravity.CENTER_HORIZONTAL:Gravity.START);
+            row.header.setVisibility(shortcuts?GONE:VISIBLE); row.more.setOnClickListener(v -> actions.more(shelf)); row.more.setVisibility(shelf.more()?VISIBLE:GONE); ((LinearLayout)row.itemView).setGravity(shortcuts?Gravity.CENTER_HORIZONTAL:Gravity.START);
             row.itemView.setPadding(0,dp(shortcuts?(compact()?6:18):12),0,dp(shortcuts?(compact()?4:14):4));
             row.cards.setClipChildren(!shortcuts); ((ViewGroup)row.itemView).setClipChildren(!shortcuts); row.cards.setPadding(dp(shortcuts?12:4),dp(shortcuts?10:4),dp(shortcuts?12:4),dp(shortcuts?10:4)); row.cards.getLayoutParams().width=shortcuts?-2:-1; row.cards.getLayoutParams().height=shortcuts?tileHeight()+dp(20):cardsHeight();
             row.layout.setOrientation(LinearLayoutManager.HORIZONTAL); row.cards.setNestedScrollingEnabled(!(shortcuts && portrait())); if(shortcuts && portrait()) { row.cards.getLayoutParams().width=-1; row.cards.setPadding(dp(6),dp(10),dp(6),dp(10)); } row.cards.requestLayout();
@@ -252,7 +255,7 @@ final class TvShelfView extends RecyclerView {
             ImageLoader.get(getContext()).load(tile || channel==null?"":channel.logo(),card.image,dp(132),dp(180));
             if(tile) {
                 card.view.setBackground(shortcutBackground(channel.url())); card.tileTitle.setText(portrait() && channel.url().equals("section:tv")?"Telewizja":channel.name());
-                card.tileTitle.setTextSize(portrait()?15:shortScreen()?17:compact()?19:22); card.tileTitle.setSingleLine(true); card.tileTitle.setMaxLines(1);
+                card.tileTitle.setTextSize(portrait()?15:shortScreen()?17:compact()?19:22); card.tileTitle.setSingleLine(portrait()); card.tileTitle.setMaxLines(portrait()?1:2);
                 card.tileCount.setText(channel.group()); card.tileCount.setVisibility(channel.group().isEmpty()?GONE:VISIBLE); card.tileCount.setTextSize(portrait()?12:15);
                 card.tileCaption.setText(shortcutLine(channel.url())); card.tileCaption.setVisibility(portrait()?GONE:VISIBLE);
                 card.tileIcon.setImageDrawable(new TvTileIcon(TvTileIcon.kind(channel.url()),dp(portrait()?34:shortScreen()?46:compact()?54:68),Ui.TV_GOLD));

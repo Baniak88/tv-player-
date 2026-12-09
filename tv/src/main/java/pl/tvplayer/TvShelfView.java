@@ -153,10 +153,14 @@ final class TvShelfView extends RecyclerView {
         }
     }
     private final class Row extends ViewHolder {
-        TextView title; RecyclerView cards; LinearLayoutManager layout;
+        TextView title,more; LinearLayout header; RecyclerView cards; LinearLayoutManager layout;
         Row(LinearLayout view) {
             super(view); view.setOrientation(LinearLayout.VERTICAL); view.setPadding(0,dp(14),0,dp(6));
-            title=text("",20,Ui.TEXT); title.setTypeface(null,Typeface.BOLD); title.setPadding(dp(5),0,0,dp(8)); view.addView(title);
+            // Title on the left, "Zobacz więcej" on the right (the last card of the row opens the same list with the remote).
+            header=new LinearLayout(getContext()); header.setGravity(Gravity.CENTER_VERTICAL); header.setPadding(0,0,0,dp(8));
+            title=text("",20,Ui.TEXT); title.setTypeface(null,Typeface.BOLD); title.setSingleLine(true); title.setEllipsize(android.text.TextUtils.TruncateAt.END); title.setPadding(dp(5),0,dp(8),0); header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+            more=text("Zobacz więcej",14,Ui.TV_GOLD); more.setTypeface(null,Typeface.BOLD); more.setPadding(dp(8),0,dp(12),0); more.setFocusable(false); header.addView(more);
+            view.addView(header,new LinearLayout.LayoutParams(-1,-2));
             cards=new RecyclerView(getContext()); layout=new LinearLayoutManager(getContext(),RecyclerView.HORIZONTAL,false); cards.setLayoutManager(layout); cards.setItemAnimator(null); cards.setClipToPadding(false); cards.setPadding(dp(4),dp(4),dp(4),dp(4)); cards.setFocusable(false);
             view.addView(cards,new LinearLayout.LayoutParams(-1,cardsHeight()));
         }
@@ -194,7 +198,7 @@ final class TvShelfView extends RecyclerView {
             Row row=(Row)holder; TvShelfCatalog.Shelf shelf=shelves.get(position-1); row.title.setText(shelf.title()+"   ›");
             boolean shortcuts=!shelf.channels().isEmpty() && shelf.channels().get(0).kind().equals("shortcut");
             // Section tiles sit centred as one symmetric group; content shelves start at the left edge.
-            row.title.setVisibility(shortcuts?GONE:VISIBLE); ((LinearLayout)row.itemView).setGravity(shortcuts?Gravity.CENTER_HORIZONTAL:Gravity.START);
+            row.header.setVisibility(shortcuts?GONE:VISIBLE); row.more.setOnClickListener(v -> actions.more(shelf)); row.more.setVisibility(shelf.more()?VISIBLE:GONE); ((LinearLayout)row.itemView).setGravity(shortcuts?Gravity.CENTER_HORIZONTAL:Gravity.START);
             row.itemView.setPadding(0,dp(shortcuts?(compact()?6:18):12),0,dp(shortcuts?(compact()?4:14):4));
             row.cards.setClipChildren(!shortcuts); ((ViewGroup)row.itemView).setClipChildren(!shortcuts); row.cards.setPadding(dp(shortcuts?12:4),dp(shortcuts?10:4),dp(shortcuts?12:4),dp(shortcuts?10:4)); row.cards.getLayoutParams().width=shortcuts?-2:-1; row.cards.getLayoutParams().height=shortcuts?tileHeight()+dp(20):cardsHeight(); row.cards.requestLayout();
             row.cards.setAdapter(new CardAdapter(shelf,position-1,shortcuts)); row.layout.scrollToPositionWithOffset(rowPositions.getOrDefault(shelf.key(),0),0);

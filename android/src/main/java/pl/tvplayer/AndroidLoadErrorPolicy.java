@@ -38,6 +38,10 @@ final class AndroidLoadErrorPolicy extends DefaultLoadErrorHandlingPolicy {
             }
             return info.errorCount == 1 ? sessionRetryDelay(info.exception) : C.TIME_UNSET;
         }
+        // A refused password, a missing film and the like will not change by retrying: report them at once (films
+        // allow many retries for dropped connections, which would otherwise delay this message by half a minute).
+        int status = AndroidPlaybackErrors.status(info.exception);
+        if (status >= 400 && status < 500 && status != 408 && status != 429) return C.TIME_UNSET;
         return super.getRetryDelayMsFor(info);
     }
 

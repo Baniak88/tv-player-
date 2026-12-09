@@ -121,7 +121,7 @@ public class AndroidMovieHttpTest {
         });
         assertEquals(2, server.getRequestCount());
         String shown = ((android.widget.TextView)field(player, "message")).getText().toString();
-        assertTrue("The patient reconnect countdown is not shown: " + shown, shown.contains("Ponawiam za"));
+        assertTrue("The patient reconnect countdown is not shown: " + shown, shown.contains("Kolejna próba za"));
         assertFalse(shown.contains("private-test-marker"));
     }
 
