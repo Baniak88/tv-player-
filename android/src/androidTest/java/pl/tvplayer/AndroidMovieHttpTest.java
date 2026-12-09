@@ -106,7 +106,7 @@ public class AndroidMovieHttpTest {
         assertTrue("Retried before Retry-After expired", retriedAt.get() - refusedAt.get() >= 6000);
     }
 
-    @Test public void persistent458StopsAfterOneDelayedRetryAndReportsStatus() throws Exception {
+    @Test public void persistent458WaitsPatientlyAndReportsStatus() throws Exception {
         server.setDispatcher(new Dispatcher() {
             @Override public MockResponse dispatch(RecordedRequest request) {
                 return new MockResponse().setResponseCode(458);
@@ -120,7 +120,9 @@ public class AndroidMovieHttpTest {
             } catch(Exception e) { return false; }
         });
         assertEquals(2, server.getRequestCount());
-        assertFalse(((android.widget.TextView)field(player, "message")).getText().toString().contains("private-test-marker"));
+        String shown = ((android.widget.TextView)field(player, "message")).getText().toString();
+        assertTrue("The patient reconnect countdown is not shown: " + shown, shown.contains("Ponawiam za"));
+        assertFalse(shown.contains("private-test-marker"));
     }
 
     @Test public void expiredVodSegmentReopensPlaylistAtPlaybackPosition() throws Exception {

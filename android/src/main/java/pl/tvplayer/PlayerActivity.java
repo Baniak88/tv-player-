@@ -16,12 +16,30 @@ public class PlayerActivity extends Activity {
     private ExoPlayer player;
     private Player.Listener playbackListener;
     private PlaybackRecovery recovery;
-    private boolean vodPlayed, vodRenewalUsed;
-    private final Runnable allowVodRenewal = () -> vodRenewalUsed = false;
-    private final Runnable renewVod = () -> {
-        if (player == null || isFinishing() || !player.getPlayWhenReady()
-                || AndroidPlaybackErrors.status(player.getPlayerError()) != 458) return;
-        reopenVod();
+    /**
+     * HTTP 458 on films and episodes: the panel still counts the previous connection of this account (it can take
+     * a minute or two after a dropped connection). One quick retry was not enough, and every manual retry hit the same
+     * refusal, so the player now waits patiently with a countdown and reopens at the same position by itself.
+     */
+    private static final long[] VOD_SESSION_WAITS_MS = {5000, 10000, 15000, 20000, 30000, 30000};
+    private int vodSessionAttempts;
+    private long vodSessionDue;
+    private final Runnable allowVodRenewal = () -> vodSessionAttempts = 0;
+    private final Runnable renewVod = new Runnable() {
+        @Override public void run() {
+            if (player == null || isFinishing() || !player.getPlayWhenReady()
+                    || AndroidPlaybackErrors.status(player.getPlayerError()) != 458) return;
+            long left = vodSessionDue - android.os.SystemClock.elapsedRealtime();
+            if (left > 0) {
+                message.setText("Serwer dostawcy jeszcze nie zwolnił poprzedniego połączenia (HTTP 458).\nPonawiam za "
+                        + ((left + 999) / 1000) + " s (próba " + vodSessionAttempts + " z " + VOD_SESSION_WAITS_MS.length + ").");
+                infoHandler.postDelayed(this, Math.min(1000, left));
+                return;
+            }
+            message.setText("Wznawiam od miejsca przerwania…");
+            reopenVod();
+            player.play();
+        }
     };
     private PlayerView view;
     private LinearLayout error;
@@ -124,6 +142,7 @@ public class PlayerActivity extends Activity {
             error.setVisibility(View.GONE);
             if (onDemand && AndroidPlaybackErrors.status(player.getPlayerError()) == 458) {
                 infoHandler.removeCallbacks(renewVod);
+                vodSessionAttempts = 0; // a manual retry gets the whole patient schedule again
                 reopenVod();
                 player.play();
             } else if (recovery != null) recovery.retryNow();
@@ -456,10 +475,8 @@ public class PlayerActivity extends Activity {
             @Override public void onIsPlayingChanged(boolean playing) {
                 if (player != current || !onDemand) return;
                 infoHandler.removeCallbacks(allowVodRenewal);
-                if (playing) {
-                    vodPlayed = true;
-                    if (vodRenewalUsed) infoHandler.postDelayed(allowVodRenewal, 60000);
-                }
+                // A minute of real playback gives the next refusal the whole patient schedule again.
+                if (playing && vodSessionAttempts > 0) infoHandler.postDelayed(allowVodRenewal, 60000);
             }
             @Override public void onPlayWhenReadyChanged(boolean ready, int reason) {
                 if (!ready && player == current && onDemand) {
@@ -475,15 +492,20 @@ public class PlayerActivity extends Activity {
                 message.setText(AndroidPlaybackErrors.message(e));
                 androidRestart.setVisibility(onDemand && (AndroidPlaybackErrors.status(e)==416 || e.errorCode==PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE)?View.VISIBLE:View.GONE);
                 error.setVisibility(View.VISIBLE);
-                if (onDemand && vodPlayed && !vodRenewalUsed && current.getPlayWhenReady()
-                        && current.getContentPosition() > 0) {
-                    long wait = AndroidLoadErrorPolicy.sessionRetryDelay(e);
-                    if (wait != C.TIME_UNSET) {
-                        vodRenewalUsed = true;
-                        WatchProgress.save(PlayerActivity.this, url, current.getContentPosition(), current.getDuration(), false);
-                        message.setText("Przerwa w filmie (HTTP 458). Za " + ((wait + 999) / 1000)
-                                + " s spróbuję wznowić od miejsca przerwania.");
-                        infoHandler.postDelayed(renewVod, wait);
+                if (onDemand && current.getPlayWhenReady() && AndroidPlaybackErrors.status(e) == 458) {
+                    infoHandler.removeCallbacks(renewVod);
+                    infoHandler.removeCallbacks(allowVodRenewal);
+                    if (vodSessionAttempts < VOD_SESSION_WAITS_MS.length) {
+                        long wait = Math.max(VOD_SESSION_WAITS_MS[vodSessionAttempts], Math.max(0, AndroidLoadErrorPolicy.sessionRetryDelay(e)));
+                        vodSessionAttempts++;
+                        if (current.getContentPosition() > 0)
+                            WatchProgress.save(PlayerActivity.this, url, current.getContentPosition(), current.getDuration(), false);
+                        PlaybackDiagnostics.vodSessionRetry(vodSessionAttempts, wait);
+                        vodSessionDue = android.os.SystemClock.elapsedRealtime() + wait;
+                        renewVod.run();
+                    } else {
+                        message.setText("Serwer dostawcy nadal odrzuca połączenie (HTTP 458). Jeśli to konto ogląda coś na innym urządzeniu, "
+                                + "zatrzymaj tam odtwarzanie i wybierz „Spróbuj ponownie”. Miejsce w odcinku jest zapamiętane.");
                     }
                 }
             }
@@ -605,8 +627,7 @@ public class PlayerActivity extends Activity {
     private void closeRecovery() {
         infoHandler.removeCallbacks(renewVod);
         infoHandler.removeCallbacks(allowVodRenewal);
-        vodPlayed = false;
-        vodRenewalUsed = false;
+        vodSessionAttempts = 0;
         if(recovery!=null) { recovery.close(); recovery=null; }
     }
     @Override protected void onSaveInstanceState(Bundle out) {

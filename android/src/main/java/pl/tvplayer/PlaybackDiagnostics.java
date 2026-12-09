@@ -52,6 +52,7 @@ final class PlaybackDiagnostics implements AnalyticsListener {
     /** The video decoder this player uses now ("unknown" before the first one starts). */
     String decoderName() { return decoder; }
     void decoderSwitch(String from,boolean another) { if(capturing) event("video_decoder_failed name="+from+" next="+(another?"another_decoder":"none_left")); }
+    static void vodSessionRetry(int attempt,long waitMs) { add("vod_session_retry attempt="+attempt+" wait_ms="+waitMs); }
     static void softwareAvcRequested() { add("video_decoder_preference=software_avc"); }
 
     static void tsReading(boolean delimiters) {

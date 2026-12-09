@@ -17,7 +17,10 @@ final class PlaybackSettings {
         if(live) startBufferMs=weak?2500:1000;
         else startBufferMs=weak?4000:1500;
         // Live channels open with a smaller initial buffer and refill more before resuming from an interruption.
-        return new DefaultLoadControl.Builder().setBufferDurationsMs(weak?40000:30000,weak?90000:60000,startBufferMs,weak?6000:3500)
+        // Films and episodes load steadily (minimum = maximum buffer): with a gap the connection sat idle for up to a
+        // minute once the buffer was full, some panels dropped it, and the reconnect was refused with HTTP 458.
+        int maxBufferMs=weak?90000:60000;
+        return new DefaultLoadControl.Builder().setBufferDurationsMs(live?(weak?40000:30000):maxBufferMs,maxBufferMs,startBufferMs,weak?6000:3500)
             .setTargetBufferBytes(72*1024*1024).setPrioritizeTimeOverSizeThresholds(false).setBackBuffer(10000,true).build();
     }
     static TrackSelectionParameters tracks(Context context,TrackSelectionParameters current) {
