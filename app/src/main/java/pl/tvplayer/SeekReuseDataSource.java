@@ -71,8 +71,10 @@ final class SeekReuseDataSource implements DataSource {
             }
             previous.owner.closeUpstream();
         }
+        // Marked open before the request: a failed open must still be closed (DefaultDataSource refuses the next open otherwise).
+        open=true; reusable=false;
         long size=upstream.open(spec);
-        open=true; ended=false; uri=spec.uri; offset=spec.position; left=spec.length==C.LENGTH_UNSET?size:C.LENGTH_UNSET; limit=spec.length;
+        ended=false; uri=spec.uri; offset=spec.position; left=spec.length==C.LENGTH_UNSET?size:C.LENGTH_UNSET; limit=spec.length;
         // Only a request for the rest of the file can be continued to a later position.
         reusable=spec.length==C.LENGTH_UNSET && spec.httpMethod==DataSpec.HTTP_METHOD_GET && spec.httpBody==null;
         return size;

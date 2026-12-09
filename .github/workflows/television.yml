@@ -127,18 +127,18 @@ jobs:
           GH_REPO: ${{ github.repository }}
           SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          cp apk/debug/tv-debug.apk OKTV-Player-TV-2.2.1.apk
+          cp apk/debug/tv-debug.apk OKTV-Player-TV-2.2.2.apk
           # A fixed file name on the latest release gives Fire TV "Downloader" one permanent link:
           # https://github.com/<owner>/<repo>/releases/latest/download/OKTV-Player-TV.apk
           cp apk/debug/tv-debug.apk OKTV-Player-TV.apk
-          gh release delete v2.2.1-tv --yes --cleanup-tag || true
-          gh release create v2.2.1-tv --target "$SOURCE_SHA" --latest --title "OKTV Player TV 2.2.1" --notes "Filmy i seriale: przewijanie do przodu działa na tym samym połączeniu, więc dostawca nie odrzuca go już kodem HTTP 458; bufor wstecz 30 s pozwala cofać bez nowego połączenia; pauza dłuższa niż 20 s nadal zwalnia połączenie."
-          gh release upload v2.2.1-tv OKTV-Player-TV.apk OKTV-Player-TV-2.2.1.apk bundle/OKTV-FireStick-Chromebook.zip
+          gh release delete v2.2.2-tv --yes --cleanup-tag || true
+          gh release create v2.2.2-tv --target "$SOURCE_SHA" --latest --title "OKTV Player TV 2.2.2" --notes "Filmy i seriale: przewijanie do przodu działa na tym samym połączeniu, więc dostawca nie odrzuca go już kodem HTTP 458; bufor wstecz 30 s pozwala cofać bez nowego połączenia; pauza dłuższa niż 20 s nadal zwalnia połączenie."
+          gh release upload v2.2.2-tv OKTV-Player-TV.apk OKTV-Player-TV-2.2.2.apk bundle/OKTV-FireStick-Chromebook.zip
           # Keep the current TV release, 0.9.26 (previous, as a fallback), the 0.9.16 baseline the Android workflow verifies, Android releases
           # (cleaned by their own workflow) and the newest phone 1.x release; delete everything older with its tag.
           newest_phone=$(gh release list --limit 200 --json tagName --jq '[.[].tagName|select(test("^v1\\."))][0] // ""')
           gh release list --limit 200 --json tagName --jq '.[].tagName' | while read -r tag; do
-            case "$tag" in v2.2.1-tv|v2.2-tv|v0.9.26-tv-preview|v0.9.16-tv-preview|*-android|"$newest_phone") continue;; esac
+            case "$tag" in v2.2.2-tv|v2.2-tv|v0.9.26-tv-preview|v0.9.16-tv-preview|*-android|"$newest_phone") continue;; esac
             gh release delete "$tag" --yes --cleanup-tag || true
           done
 
