@@ -41,13 +41,21 @@ final class TvShelfView extends RecyclerView {
     private boolean home() { return !shelves.isEmpty() && !shelves.get(0).channels().isEmpty() && shelves.get(0).channels().get(0).kind().equals("shortcut"); }
     private boolean portrait() { return AndroidLayout.portrait(getContext()); }
     private boolean compact() { return getResources().getDisplayMetrics().heightPixels/getResources().getDisplayMetrics().density<650; }
-    // Home shows the three section tiles alone; the title banner only belongs to film and series shelves.
-    private int heroHeight() { return home()?0:dp(compact()?96:124); }
+    /** Phone held sideways: every dp of height counts, so the banner goes and posters shrink. */
+    private boolean shortScreen() { return getResources().getDisplayMetrics().heightPixels/getResources().getDisplayMetrics().density<480; }
+    /** Portrait home: a large banner with the first film or series of the library, as in streaming apps. */
+    private Channel featured() {
+        if(!home() || !portrait()) return null;
+        for(TvShelfCatalog.Shelf shelf:shelves) if(!shelf.channels().isEmpty() && !shelf.channels().get(0).kind().equals("shortcut")) return shelf.channels().get(0);
+        return null;
+    }
+    // Landscape home shows the three section tiles alone; the title banner belongs to film and series shelves.
+    private int heroHeight() { return home()?(featured()!=null?dp(184):0):shortScreen()?0:dp(compact()?96:124); }
     // Three tiles share the full row width symmetrically (8dp row padding + 24dp gap around each tile).
-    private int tileWidth() { int width=getWidth()-getPaddingLeft()-getPaddingRight(); return portrait()?Math.max(dp(240),width-dp(48)):width>0?Math.max(dp(180),(width-dp(96))/3):dp(compact()?232:272); }
-    private int tileHeight() { return dp(portrait()?112:compact()?122:150); }
-    private int artworkHeight() { return dp(compact()?144:180); }
-    private int cardsHeight() { return dp(compact()?204:240); }
+    private int tileWidth() { int width=getWidth()>0?getWidth()-getPaddingLeft()-getPaddingRight():getResources().getDisplayMetrics().widthPixels; return portrait()?Math.max(dp(92),(width-dp(24)-dp(12)*3)/3):width>0?Math.max(dp(180),(width-dp(96))/3):dp(compact()?232:272); }
+    private int tileHeight() { return dp(portrait()?100:shortScreen()?104:compact()?122:150); }
+    private int artworkHeight() { return dp(shortScreen()?120:compact()?144:180); }
+    private int cardsHeight() { return dp(shortScreen()?176:compact()?204:240); }
     private TextView text(String value,int size,int color) { return Ui.text(getContext(),value,size,color); }
     private StateListDrawable cardBackground() {
         StateListDrawable states=new StateListDrawable(); GradientDrawable focused=Ui.shape(getContext(),Ui.SURFACE_HIGH,8,0); focused.setStroke(dp(3),Ui.TEXT);
@@ -116,9 +124,16 @@ final class TvShelfView extends RecyclerView {
     }
     private void describe(Channel channel,TvShelfCatalog.Shelf row) {
         if(hero==null) return;
+        Channel banner=featured();
+        if(banner!=null) { // the home banner keeps showing its film; it is not a description of the focused card
+            hero.eyebrow.setText(banner.kind().equals("series")?"POLECANY SERIAL":"POLECANY FILM"); hero.title.setText(banner.name());
+            hero.subtitle.setText((banner.kind().equals("series")?"Serial":"Film")+(banner.group().isEmpty()?"":" · "+banner.group())); hero.hint.setText("▶  Dotknij, aby obejrzeć");
+            ImageLoader.get(getContext()).load(banner.logo(),hero.image,dp(132),dp(180)); return;
+        }
+        hero.eyebrow.setText("Z TWOJEJ BIBLIOTEKI");
         hero.title.setText(channel==null?row.title():channel.name());
         hero.subtitle.setText(channel==null?Ui.counted(row.total(),"pozycja","pozycje","pozycji")+" w kategorii":channel.kind().equals("shortcut")?shortcutLine(channel.url()):channel.kind().equals("series")?"Serial · "+channel.group():"Film · "+channel.group());
-        hero.hint.setText(channel!=null && channel.kind().equals("shortcut")?"Dotknij, aby otworzyć":"Dotknij: szczegóły     Przytrzymaj: opcje");
+        hero.hint.setText(channel!=null && channel.kind().equals("shortcut")?"Dotknij, aby otworzyć":"Dotknij: szczegóły  ·  Przytrzymaj: opcje");
         ImageLoader.get(getContext()).load(channel==null?"":channel.logo(),hero.image,dp(132),dp(180));
     }
     private static String shortcutLine(String url) {
@@ -141,23 +156,43 @@ final class TvShelfView extends RecyclerView {
     }
     private static int dim(int color) { return android.graphics.Color.rgb(android.graphics.Color.red(color)*7/10,android.graphics.Color.green(color)*7/10,android.graphics.Color.blue(color)*7/10); }
     private final class Hero extends ViewHolder {
-        TextView title,subtitle,hint; ImageView image;
+        TextView eyebrow,title,subtitle,hint; ImageView image;
         Hero(LinearLayout view) {
             super(view); view.setGravity(Gravity.CENTER_VERTICAL); view.setPadding(dp(12),dp(8),dp(16),dp(12));
             view.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{Ui.TV_CARD,Ui.BG}));
             LinearLayout copy=new LinearLayout(getContext()); copy.setOrientation(LinearLayout.VERTICAL);
-            TextView eyebrow=text("Z TWOJEJ BIBLIOTEKI",12,Ui.TV_GOLD); eyebrow.setLetterSpacing(.12f); copy.addView(eyebrow);
+            eyebrow=text("Z TWOJEJ BIBLIOTEKI",12,Ui.TV_GOLD); eyebrow.setLetterSpacing(.12f); copy.addView(eyebrow);
             title=text("Wybierz coś na dziś",portrait()?20:compact()?22:28,Ui.TEXT); title.setTypeface(null,Typeface.BOLD); title.setMaxLines(portrait()?2:compact()?1:2); title.setEllipsize(android.text.TextUtils.TruncateAt.END); copy.addView(title);
             subtitle=text("Filmy i seriale od Twojego dostawcy",15,Ui.MUTED); subtitle.setSingleLine(true); copy.addView(subtitle);
             hint=text("Dotknij, aby otworzyć",13,Ui.MUTED); hint.setPadding(0,dp(8),0,0); copy.addView(hint); view.addView(copy,new LinearLayout.LayoutParams(0,-2,1));
             image=new ImageView(getContext()); image.setScaleType(ImageView.ScaleType.FIT_CENTER); view.addView(image,new LinearLayout.LayoutParams(dp(portrait()?84:154),-1));
         }
+        /** The portrait home banner: larger title and poster, a rounded card, and a tap opens the film or series. */
+        void style(boolean banner) {
+            LinearLayout view=(LinearLayout)itemView;
+            title.setTextSize(banner?24:portrait()?20:compact()?22:28); title.setMaxLines(banner?2:portrait()?2:compact()?1:2);
+            hint.setTextColor(banner?Ui.TEXT:Ui.MUTED); hint.setTypeface(null,banner?Typeface.BOLD:Typeface.NORMAL);
+            image.getLayoutParams().width=dp(banner?116:portrait()?84:154); image.setScaleType(banner?ImageView.ScaleType.CENTER_CROP:ImageView.ScaleType.FIT_CENTER);
+            if(banner) {
+                GradientDrawable card=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{0xFF26303B,0xFF161C24}); card.setCornerRadius(dp(16)); card.setStroke(dp(1),0x1FFFFFFF);
+                view.setBackground(card); view.setPadding(dp(18),dp(14),dp(14),dp(14)); ((RecyclerView.LayoutParams)view.getLayoutParams()).setMargins(dp(4),dp(8),dp(4),dp(4));
+                image.setClipToOutline(true); image.setOutlineProvider(new android.view.ViewOutlineProvider() { @Override public void getOutline(View v,android.graphics.Outline outline) { outline.setRoundRect(0,0,v.getWidth(),v.getHeight(),dp(10)); } });
+                view.setOnClickListener(v -> { Channel chosen=featured(); if(chosen!=null) actions.open(chosen); }); view.setContentDescription("Polecane: "+title.getText());
+            } else {
+                view.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{Ui.TV_CARD,Ui.BG})); view.setPadding(dp(12),dp(8),dp(16),dp(12)); ((RecyclerView.LayoutParams)view.getLayoutParams()).setMargins(0,0,0,0);
+                image.setClipToOutline(false); view.setOnClickListener(null); view.setClickable(false); view.setContentDescription(null);
+            }
+        }
     }
     private final class Row extends ViewHolder {
-        TextView title; RecyclerView cards; LinearLayoutManager layout;
+        TextView title,more; LinearLayout header; RecyclerView cards; LinearLayoutManager layout;
         Row(LinearLayout view) {
             super(view); view.setOrientation(LinearLayout.VERTICAL); view.setPadding(0,dp(14),0,dp(6));
-            title=text("",20,Ui.TEXT); title.setTypeface(null,Typeface.BOLD); title.setPadding(dp(5),0,0,dp(8)); view.addView(title);
+            // Title on the left, "Zobacz więcej" on the right (opens the whole category), as in streaming apps.
+            header=new LinearLayout(getContext()); header.setGravity(Gravity.CENTER_VERTICAL);
+            title=text("",portrait()?18:20,Ui.TEXT); title.setTypeface(null,Typeface.BOLD); title.setSingleLine(true); title.setEllipsize(android.text.TextUtils.TruncateAt.END); title.setPadding(dp(5),0,dp(8),0); header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+            more=text("Zobacz więcej",14,Ui.TV_GOLD); more.setTypeface(null,Typeface.BOLD); more.setPadding(dp(10),dp(8),dp(6),dp(8)); more.setFocusable(false); header.addView(more);
+            LinearLayout.LayoutParams headerSize=new LinearLayout.LayoutParams(-1,-2); headerSize.bottomMargin=dp(4); view.addView(header,headerSize);
             cards=new RecyclerView(getContext()); layout=new LinearLayoutManager(getContext(),RecyclerView.HORIZONTAL,false); cards.setLayoutManager(layout); cards.setItemAnimator(null); cards.setClipToPadding(false); cards.setPadding(dp(4),dp(4),dp(4),dp(4)); cards.setFocusable(false);
             view.addView(cards,new LinearLayout.LayoutParams(-1,cardsHeight()));
         }
@@ -174,7 +209,7 @@ final class TvShelfView extends RecyclerView {
             tileBox=new LinearLayout(getContext()); tileBox.setGravity(Gravity.CENTER_VERTICAL); tileBox.setVisibility(GONE);
             LinearLayout copy=new LinearLayout(getContext()); copy.setOrientation(LinearLayout.VERTICAL);
             tileTitle=text("",22,Ui.TEXT); tileTitle.setTypeface(null,Typeface.BOLD); tileTitle.setSingleLine(true); tileTitle.setEllipsize(android.text.TextUtils.TruncateAt.END); copy.addView(tileTitle);
-            copy.addView(new View(getContext()),new LinearLayout.LayoutParams(1,0,1));
+            View gap=new View(getContext()); gap.setTag("tile-gap"); copy.addView(gap,new LinearLayout.LayoutParams(1,0,1));
             tileCount=text("",15,Ui.TEXT); tileCount.setSingleLine(true); copy.addView(tileCount);
             tileCaption=text("",13,Ui.MUTED); tileCaption.setSingleLine(true); tileCaption.setEllipsize(android.text.TextUtils.TruncateAt.END); copy.addView(tileCaption);
             tileBox.addView(copy,new LinearLayout.LayoutParams(0,-1,1));
@@ -191,14 +226,14 @@ final class TvShelfView extends RecyclerView {
             return type==0?new Hero(view):new Row(view);
         }
         @Override public void onBindViewHolder(ViewHolder holder,int position) {
-            if(holder instanceof Hero h) { hero=h; h.itemView.getLayoutParams().height=heroHeight(); h.itemView.setVisibility(home()?INVISIBLE:VISIBLE); h.subtitle.setVisibility(View.VISIBLE); h.hint.setVisibility(View.VISIBLE); if(!shelves.isEmpty()) { TvShelfCatalog.Shelf row=shelves.get(rowIndex(selectedShelf)); describe(row.channels().isEmpty()?null:row.channels().get(Math.min(selectedIndex,row.channels().size()-1)),row); } return; }
-            Row row=(Row)holder; TvShelfCatalog.Shelf shelf=shelves.get(position-1); row.title.setText(shelf.title()+"   ›");
+            if(holder instanceof Hero h) { hero=h; h.itemView.getLayoutParams().height=heroHeight(); h.itemView.setVisibility(home() && featured()==null?INVISIBLE:VISIBLE); h.style(featured()!=null); h.subtitle.setVisibility(View.VISIBLE); h.hint.setVisibility(View.VISIBLE); if(!shelves.isEmpty()) { TvShelfCatalog.Shelf row=shelves.get(rowIndex(selectedShelf)); describe(row.channels().isEmpty()?null:row.channels().get(Math.min(selectedIndex,row.channels().size()-1)),row); } return; }
+            Row row=(Row)holder; TvShelfCatalog.Shelf shelf=shelves.get(position-1); row.title.setText(shelf.title());
             boolean shortcuts=!shelf.channels().isEmpty() && shelf.channels().get(0).kind().equals("shortcut");
             // Section tiles sit centred as one symmetric group; content shelves start at the left edge.
-            row.title.setVisibility(shortcuts?GONE:VISIBLE); ((LinearLayout)row.itemView).setGravity(shortcuts?Gravity.CENTER_HORIZONTAL:Gravity.START);
+            row.header.setVisibility(shortcuts?GONE:VISIBLE); row.more.setOnClickListener(v -> actions.more(shelf)); ((LinearLayout)row.itemView).setGravity(shortcuts?Gravity.CENTER_HORIZONTAL:Gravity.START);
             row.itemView.setPadding(0,dp(shortcuts?(compact()?6:18):12),0,dp(shortcuts?(compact()?4:14):4));
-            row.cards.setClipChildren(!shortcuts); ((ViewGroup)row.itemView).setClipChildren(!shortcuts); row.cards.setPadding(dp(shortcuts?12:4),dp(shortcuts?10:4),dp(shortcuts?12:4),dp(shortcuts?10:4)); row.cards.getLayoutParams().width=shortcuts?-2:-1; row.cards.getLayoutParams().height=shortcuts?(portrait()?(tileHeight()+dp(12))*shelf.channels().size():tileHeight()+dp(20)):cardsHeight();
-            row.layout.setOrientation(shortcuts && portrait()?LinearLayoutManager.VERTICAL:LinearLayoutManager.HORIZONTAL); row.cards.setNestedScrollingEnabled(!(shortcuts && portrait())); if(shortcuts && portrait()) row.cards.getLayoutParams().width=-1; row.cards.requestLayout();
+            row.cards.setClipChildren(!shortcuts); ((ViewGroup)row.itemView).setClipChildren(!shortcuts); row.cards.setPadding(dp(shortcuts?12:4),dp(shortcuts?10:4),dp(shortcuts?12:4),dp(shortcuts?10:4)); row.cards.getLayoutParams().width=shortcuts?-2:-1; row.cards.getLayoutParams().height=shortcuts?tileHeight()+dp(20):cardsHeight();
+            row.layout.setOrientation(LinearLayoutManager.HORIZONTAL); row.cards.setNestedScrollingEnabled(!(shortcuts && portrait())); if(shortcuts && portrait()) { row.cards.getLayoutParams().width=-1; row.cards.setPadding(dp(6),dp(10),dp(6),dp(10)); } row.cards.requestLayout();
             row.cards.setAdapter(new CardAdapter(shelf,position-1,shortcuts)); row.layout.scrollToPositionWithOffset(rowPositions.getOrDefault(shelf.key(),0),0);
         }
     }
@@ -210,16 +245,24 @@ final class TvShelfView extends RecyclerView {
         @Override public void onBindViewHolder(Card card,int position) {
             Channel channel=position<shelf.channels().size()?shelf.channels().get(position):null;
             boolean tile=shortcuts && channel!=null; RecyclerView.LayoutParams size=(RecyclerView.LayoutParams)card.view.getLayoutParams();
-            size.width=tile?tileWidth():dp(142); size.height=tile?tileHeight():-1; size.leftMargin=tile?dp(12):0; size.rightMargin=dp(12); size.bottomMargin=tile && portrait()?dp(12):0;
+            size.width=tile?tileWidth():dp(shortScreen()?112:142); size.height=tile?tileHeight():-1; size.leftMargin=tile?dp(portrait()?6:12):0; size.rightMargin=dp(tile && portrait()?6:12); size.bottomMargin=0;
             card.view.getChildAt(0).setVisibility(tile?GONE:VISIBLE); card.title.setVisibility(tile?GONE:VISIBLE); card.caption.setVisibility(GONE); card.tileBox.setVisibility(tile?VISIBLE:GONE);
             ((LinearLayout.LayoutParams)card.view.getChildAt(0).getLayoutParams()).height=artworkHeight();
-            card.view.setGravity(Gravity.NO_GRAVITY); card.view.setPadding(dp(tile?20:5),dp(tile?16:5),dp(tile?16:5),dp(tile?14:5));
+            card.view.setGravity(Gravity.NO_GRAVITY); card.view.setPadding(dp(tile?(portrait()?8:20):5),dp(tile?(portrait()?12:16):5),dp(tile?(portrait()?8:16):5),dp(tile?(portrait()?10:14):5));
             ImageLoader.get(getContext()).load(tile || channel==null?"":channel.logo(),card.image,dp(132),dp(180));
             if(tile) {
-                card.view.setBackground(shortcutBackground(channel.url())); card.tileTitle.setText(channel.name()); card.tileTitle.setTextSize(portrait()?19:compact()?19:22); card.tileTitle.setSingleLine(!portrait()); card.tileTitle.setMaxLines(portrait()?2:1);
-                card.tileCount.setText(channel.group()); card.tileCount.setVisibility(channel.group().isEmpty()?GONE:VISIBLE);
-                card.tileCaption.setText(shortcutLine(channel.url()));
-                card.tileIcon.setImageDrawable(new TvTileIcon(TvTileIcon.kind(channel.url()),dp(compact()?54:68),Ui.TV_GOLD));
+                card.view.setBackground(shortcutBackground(channel.url())); card.tileTitle.setText(portrait() && channel.url().equals("section:tv")?"Telewizja":channel.name());
+                card.tileTitle.setTextSize(portrait()?15:shortScreen()?17:compact()?19:22); card.tileTitle.setSingleLine(true); card.tileTitle.setMaxLines(1);
+                card.tileCount.setText(channel.group()); card.tileCount.setVisibility(channel.group().isEmpty()?GONE:VISIBLE); card.tileCount.setTextSize(portrait()?12:15);
+                card.tileCaption.setText(shortcutLine(channel.url())); card.tileCaption.setVisibility(portrait()?GONE:VISIBLE);
+                card.tileIcon.setImageDrawable(new TvTileIcon(TvTileIcon.kind(channel.url()),dp(portrait()?34:shortScreen()?46:compact()?54:68),Ui.TV_GOLD));
+                // Portrait: three small tiles in one row, icon on top and the name under it.
+                card.tileBox.setOrientation(portrait()?LinearLayout.VERTICAL:LinearLayout.HORIZONTAL); card.tileBox.setGravity(portrait()?Gravity.CENTER:Gravity.CENTER_VERTICAL);
+                View copy=card.tileBox.getChildAt(card.tileBox.getChildAt(0)==card.tileIcon?1:0); card.tileBox.removeAllViews();
+                if(portrait()) { card.tileBox.addView(card.tileIcon,new LinearLayout.LayoutParams(-1,dp(38))); card.tileBox.addView(copy,new LinearLayout.LayoutParams(-1,-2)); }
+                else { card.tileBox.addView(copy,new LinearLayout.LayoutParams(0,-1,1)); card.tileBox.addView(card.tileIcon,new LinearLayout.LayoutParams(-2,-1)); }
+                ((LinearLayout)copy).setGravity(portrait()?Gravity.CENTER_HORIZONTAL:Gravity.NO_GRAVITY); copy.findViewWithTag("tile-gap").setVisibility(portrait()?GONE:VISIBLE);
+                card.tileTitle.setGravity(portrait()?Gravity.CENTER:Gravity.START); card.tileCount.setGravity(portrait()?Gravity.CENTER:Gravity.START);
             } else {
                 card.image.setScaleType(ImageView.ScaleType.FIT_CENTER);
                 card.view.setBackground(cardBackground()); card.view.getChildAt(0).setBackgroundColor(Ui.SURFACE_HIGH);

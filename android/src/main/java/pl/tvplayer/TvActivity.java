@@ -45,7 +45,7 @@ public final class TvActivity extends Activity {
     private TextView status,heading,selectionInfo;
     private ImageView backdrop;
     private List<Channel> countsSource; private String countsMode=""; private Map<String,Integer> countsCache=Collections.emptyMap();
-    private LinearLayout navigation;
+    private LinearLayout navigation,headerTabs,bottomBar;
     private Button[] navigationTabs;
     private Button androidCategories;
     private AlertDialog androidBouquetsDialog;
@@ -161,11 +161,18 @@ public final class TvActivity extends Activity {
         page=column(); page.setBackgroundColor(0); DisplaySettings.pad(page,dp(AndroidLayout.portrait(this)?12:20),dp(8),dp(AndroidLayout.portrait(this)?12:20),dp(8)); // overscan-safe sides; Fire TV "Calibrate display" covers the rest
         LinearLayout header=new LinearLayout(this); header.setGravity(Gravity.CENTER_VERTICAL);
         TextView brand=text(Ui.APP_NAME.toUpperCase(Locale.ROOT),18,Ui.TEXT); brand.setTypeface(null,Typeface.BOLD); brand.setLetterSpacing(.08f);
-        android.text.SpannableString logo=new android.text.SpannableString(brand.getText()); logo.setSpan(new android.text.style.ForegroundColorSpan(Ui.TV_GOLD),0,Math.min(4,logo.length()),0); brand.setText(logo); header.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
+        android.text.SpannableString logo=new android.text.SpannableString(brand.getText()); logo.setSpan(new android.text.style.ForegroundColorSpan(Ui.TV_GOLD),0,Math.min(4,logo.length()),0); brand.setText(logo); header.addView(brand,new LinearLayout.LayoutParams(-2,-2));
+        // Landscape phones: the section tabs share the header row with the brand and clock (saves a whole row).
+        headerTabs=new LinearLayout(this); headerTabs.setGravity(Gravity.CENTER_VERTICAL); headerTabs.setPadding(dp(16),0,dp(12),0); header.addView(headerTabs,new LinearLayout.LayoutParams(0,-1,1));
         TextClock clock=new TextClock(this); clock.setTextColor(Ui.MUTED); clock.setTextSize(18); clock.setFormat24Hour("HH:mm"); clock.setFormat12Hour("HH:mm"); header.addView(clock);
-        page.addView(header,new LinearLayout.LayoutParams(-1,dp(30)));
+        page.addView(header,new LinearLayout.LayoutParams(-1,dp(inlineTabs()?44:30)));
         body=column(); page.addView(body,new LinearLayout.LayoutParams(-1,0,1));
         status=text("",15,Ui.MUTED); status.setSingleLine(true); status.setEllipsize(android.text.TextUtils.TruncateAt.END); status.setPadding(0,dp(6),0,0); page.addView(status,new LinearLayout.LayoutParams(-1,dp(26)));
+        // Portrait phones: section navigation as a bottom tab bar with icons, edge to edge like other phone apps.
+        bottomBar=new LinearLayout(this); bottomBar.setVisibility(View.GONE); bottomBar.setPadding(dp(4),dp(4),dp(4),dp(2));
+        bottomBar.setBackground(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{new ColorDrawable(0xFF0F141B),new ColorDrawable(0x1FFFFFFF)}));
+        ((android.graphics.drawable.LayerDrawable)bottomBar.getBackground()).setLayerHeight(1,dp(1));
+        LinearLayout.LayoutParams barSize=new LinearLayout.LayoutParams(-1,-2); barSize.leftMargin=-dp(12); barSize.rightMargin=-dp(12); barSize.bottomMargin=-dp(8); page.addView(bottomBar,barSize);
         // Backdrop layer: navy gradient everywhere; on home a softly enlarged poster from the library glows behind the tiles.
         FrameLayout root=new FrameLayout(this); root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xFF141A22,0xFF0E1218,0xFF0A0D11})); // LED TVs brighten dark blue a lot, so the base stays near black
         backdrop=new ImageView(this); backdrop.setScaleType(ImageView.ScaleType.CENTER_CROP); backdrop.setAlpha(.14f); root.addView(backdrop,new FrameLayout.LayoutParams(-1,-1));
@@ -214,23 +221,41 @@ public final class TvActivity extends Activity {
         });
     }
     private boolean shelfLayout() { return !section.equals("tv") && seriesTitle.isEmpty() && !catalogGrid && navigationStore().getString("view-"+section,"shelves").equals("shelves"); }
+    /** Phone held sideways (short screen): tabs go into the header row. */
+    /** Phones and tablets: remote-control hints ("OK", "Menu") are noise on a touch screen. */
+    private boolean touch() { return getResources().getConfiguration().touchscreen!=android.content.res.Configuration.TOUCHSCREEN_NOTOUCH; }
+    private boolean inlineTabs() { return !AndroidLayout.portrait(this) && getResources().getDisplayMetrics().heightPixels/getResources().getDisplayMetrics().density<480; }
     private void addNavigation() {
-        navigation=column(); navigation.setPadding(0,dp(4),0,dp(4));
-        int columns=AndroidLayout.width(this)<600?3:6; LinearLayout row=null;
         String[] labels={"Główna","TV","Filmy","Seriale","Szukaj","Opcje"};
+        int[] icons={AndroidNavIcon.HOME,AndroidNavIcon.TV,AndroidNavIcon.MOVIE,AndroidNavIcon.SERIES,AndroidNavIcon.SEARCH,AndroidNavIcon.OPTIONS};
+        boolean bottom=AndroidLayout.portrait(this),inline=inlineTabs();
         navigationTabs=new Button[labels.length];
+        headerTabs.removeAllViews(); bottomBar.removeAllViews(); bottomBar.setVisibility(bottom?View.VISIBLE:View.GONE);
+        int columns=bottom || inline?labels.length:AndroidLayout.width(this)<600?3:6; LinearLayout row=null;
+        if(bottom) navigation=bottomBar; else if(inline) navigation=headerTabs; else { navigation=column(); navigation.setPadding(0,dp(4),0,dp(4)); }
         for(int i=0;i<labels.length;i++) {
             // Ordinary weighted rows avoid GridLayout retaining oversized column bounds
             // across Android configuration changes and pushing tabs beyond the screen.
-            if(i%columns==0) { row=new LinearLayout(this); navigation.addView(row,new LinearLayout.LayoutParams(-1,dp(44))); }
+            if(bottom || inline) row=navigation; else if(i%columns==0) { row=new LinearLayout(this); navigation.addView(row,new LinearLayout.LayoutParams(-1,dp(44))); }
             final int index=i; Button tab=button(labels[i],() -> { if(index==0) showHome(); else if(index<=3) open(new String[]{"tv","movie","series"}[index-1]); else if(index==4) { if(home) open("movie"); search(); } else if(home) homeOptions(); else catalogOptions(); });
-            tab.setId(View.generateViewId()); tab.setTextSize(15); tab.setSingleLine(true); tab.setPadding(dp(14),0,dp(14),0); tab.setMinHeight(0); tab.setMinimumHeight(0);
+            tab.setId(View.generateViewId()); tab.setSingleLine(true); tab.setMinHeight(0); tab.setMinimumHeight(0); tab.setMinWidth(0); tab.setMinimumWidth(0);
             boolean active=home?i==0:i==1 && section.equals("tv") || i==2 && section.equals("movie") || i==3 && section.equals("series");
+            if(bottom) {
+                // Icon above a small label; the active section is gold, as in common phone apps.
+                int color=active?Ui.TV_GOLD:Ui.MUTED;
+                tab.setCompoundDrawablesWithIntrinsicBounds(null,new AndroidNavIcon(icons[i],dp(22),color),null,null); tab.setCompoundDrawablePadding(dp(3));
+                tab.setTextSize(11); tab.setTextColor(color); tab.setTypeface(null,active?Typeface.BOLD:Typeface.NORMAL); tab.setPadding(0,dp(6),0,dp(4)); tab.setGravity(Gravity.CENTER);
+                android.graphics.drawable.StateListDrawable pressed=new android.graphics.drawable.StateListDrawable();
+                pressed.addState(new int[]{android.R.attr.state_pressed},Ui.shape(this,0x1FFFFFFF,14,0)); pressed.addState(new int[]{android.R.attr.state_focused},Ui.shape(this,0x26FFFFFF,14,0)); pressed.addState(new int[]{},new ColorDrawable(0));
+                tab.setBackground(pressed); tab.setFocusableInTouchMode(false); // one tap switches the section
+                row.addView(tab,new LinearLayout.LayoutParams(0,dp(58),1)); navigationTabs[i]=tab; continue;
+            }
+            tab.setTextSize(inline?14:15); tab.setPadding(dp(inline?8:14),0,dp(inline?8:14),0);
             android.graphics.drawable.StateListDrawable background=new android.graphics.drawable.StateListDrawable(); background.addState(new int[]{android.R.attr.state_focused},Ui.shape(this,Ui.TEXT,20,0)); background.addState(new int[]{},Ui.shape(this,0,20,0)); tab.setBackground(background);
-            tab.setTextColor(new ColorStateList(new int[][]{new int[]{android.R.attr.state_focused},new int[]{}},new int[]{TV_BG,active?Ui.TEXT:Ui.MUTED})); tab.setTypeface(null,active?Typeface.BOLD:Typeface.NORMAL);
-            LinearLayout.LayoutParams size=new LinearLayout.LayoutParams(0,-1,1); size.rightMargin=dp(4); row.addView(tab,size); navigationTabs[i]=tab;
+            tab.setTextColor(new ColorStateList(new int[][]{new int[]{android.R.attr.state_focused},new int[]{}},new int[]{TV_BG,active?(inline?Ui.TV_GOLD:Ui.TEXT):Ui.MUTED})); tab.setTypeface(null,active?Typeface.BOLD:Typeface.NORMAL);
+            LinearLayout.LayoutParams size=new LinearLayout.LayoutParams(0,inline?dp(38):-1,1); size.rightMargin=dp(4); row.addView(tab,size); navigationTabs[i]=tab;
         }
-        body.addView(navigation,new LinearLayout.LayoutParams(-1,-2));
+        if(!bottom && !inline) body.addView(navigation,new LinearLayout.LayoutParams(-1,-2));
     }
     private static String focusName(View view) { return view==null?"null":view.getClass().getSimpleName()+(view.getContentDescription()!=null?"/"+view.getContentDescription():view instanceof TextView?"/"+((TextView)view).getText():""); }
     private void focusNavigation() { StackTraceElement[] from=new Throwable().getStackTrace(); TvShelfView.trace("focusNavigation from "+(from.length>1?from[1].getMethodName()+":"+from[1].getLineNumber():"?")+(from.length>2?" < "+from[2].getMethodName()+":"+from[2].getLineNumber():"")); if(navigationTabs!=null) navigationTabs[home?0:section.equals("tv")?1:section.equals("movie")?2:3].requestFocus(); }
@@ -440,7 +465,9 @@ public final class TvActivity extends Activity {
         body.addView(split,new LinearLayout.LayoutParams(-1,0,1));
         selectionInfo=text("",17,Ui.TEXT); selectionInfo.setMaxLines(2); selectionInfo.setEllipsize(android.text.TextUtils.TruncateAt.END); selectionInfo.setPadding(dp(sidebar+4),dp(6),0,0); selectionInfo.setContentDescription("Wybrana pozycja"); body.addView(selectionInfo,new LinearLayout.LayoutParams(-1,dp(48)));
         if(section.equals("tv")) selectionInfo.setVisibility(View.GONE); // the live preview card already names the selected channel
-        filter(); if(bouquets.getVisibility()==View.VISIBLE) bouquets.requestFocus(); else contentView().requestFocus();
+        // A rebuilt screen (rotation, returning from a section) needs the bouquet rail filled again, not only the list.
+        if(catalogReady) rebuildGroups(); else filter();
+        if(bouquets.getVisibility()==View.VISIBLE) bouquets.requestFocus(); else contentView().requestFocus();
     }
     private void showStreamingCatalog() {
         clearCatalogViews(); addNavigation();
@@ -693,7 +720,7 @@ public final class TvActivity extends Activity {
             boolean focus=catalogReady && (firstFocus || anchor.contentFocus()); shelves.submit(data,anchor,focus); if(!focus && pendingLocation!=null) focusNavigation(); if(catalogReady) pendingLocation=null;
             if(emptyState!=null) emptyState.setVisibility(catalogReady && shown.isEmpty()?View.VISIBLE:View.GONE);
             heading.setText(title(section)+(onlyFavorites?" · Moja lista":"")+(group.isEmpty()?"":" · "+group));
-            status.setText(busy?"Wczytywanie biblioteki…":Ui.counted(shown.size(),"pozycja","pozycje","pozycji")+"  ·  Dotknij: szczegóły  ·  Przytrzymaj: opcje"); return;
+            status.setText(busy?"Wczytywanie biblioteki…":Ui.counted(shown.size(),"pozycja","pozycje","pozycji")+(touch()?"":"  ·  OK: szczegóły  ·  Menu: opcje")); return;
         }
         if(list==null) return;
         if(rows!=null) rows.notifyDataSetChanged(); if(covers!=null) covers.notifyDataSetChanged();
@@ -702,7 +729,7 @@ public final class TvActivity extends Activity {
         heading.setText(!seriesTitle.isEmpty()?seriesTitle:title(section)+(onlyFavorites?" · Ulubione":"")+(group.isEmpty()?"":" · "+group));
         if(bouquets.getVisibility()==View.VISIBLE) bouquets.setNextFocusRightId(contentView().getId());
         if(selectionInfo!=null) { if(shown.isEmpty()) selectionInfo.setText(""); else describe(shown.get(Math.max(0,Math.min(shown.size()-1,contentView().getSelectedItemPosition())))); }
-        status.setText(busy?"Wczytywanie biblioteki…":shown.isEmpty()?"Brak pozycji. Zmień kategorię lub dodaj źródło.":(livePreview!=null?Ui.counted(shown.size(),"kanał","kanały","kanałów")+" · Dotknij kanału: podgląd / pełny ekran":Ui.counted(shown.size(),"pozycja","pozycje","pozycji")+" · ↑↓ wybór · OK otwórz · Menu opcje · Wstecz nawigacja"));
+        status.setText(busy?"Wczytywanie biblioteki…":shown.isEmpty()?"Brak pozycji. Zmień kategorię lub dodaj źródło.":(livePreview!=null?Ui.counted(shown.size(),"kanał","kanały","kanałów")+(touch()?" · dotknij kanału, aby go obejrzeć":" · OK podgląd / pełny ekran"):Ui.counted(shown.size(),"pozycja","pozycje","pozycji")+(touch()?"":" · ↑↓ wybór · OK otwórz · Menu opcje · Wstecz nawigacja")));
     }
     private Channel selected() { if(home || shown.isEmpty()) return null; if(shelves!=null) return shelves.selected(); if(list==null || posters==null) return null; int index=contentView().getSelectedItemPosition(); return index>=0 && index<shown.size()?shown.get(index):null; }
     private void options(Channel channel) {

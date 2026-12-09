@@ -21,7 +21,7 @@ public class PlayerActivity extends Activity {
      * a minute or two after a dropped connection). One quick retry was not enough, and every manual retry hit the same
      * refusal, so the player now waits patiently with a countdown and reopens at the same position by itself.
      */
-    private static final long[] VOD_SESSION_WAITS_MS = {5000, 10000, 15000, 20000, 30000, 30000};
+    private static final long[] VOD_SESSION_WAITS_MS = {5000, 10000, 15000, 20000, 30000, 30000, 30000, 30000, 30000};
     private int vodSessionAttempts;
     private long vodSessionDue;
     private final Runnable allowVodRenewal = () -> vodSessionAttempts = 0;
@@ -31,8 +31,9 @@ public class PlayerActivity extends Activity {
                     || AndroidPlaybackErrors.status(player.getPlayerError()) != 458) return;
             long left = vodSessionDue - android.os.SystemClock.elapsedRealtime();
             if (left > 0) {
-                message.setText("Serwer dostawcy jeszcze nie zwolnił poprzedniego połączenia (HTTP 458).\nPonawiam za "
-                        + ((left + 999) / 1000) + " s (próba " + vodSessionAttempts + " z " + VOD_SESSION_WAITS_MS.length + ").");
+                retry.setText("Spróbuj teraz");
+                message.setText("Wznawiam od miejsca przerwania…\nSerwer dostawcy zwalnia jeszcze poprzednie połączenie (HTTP 458), "
+                        + "zwykle trwa to 1–2 minuty. Nie trzeba nic robić.\nKolejna próba za " + ((left + 999) / 1000) + " s.");
                 infoHandler.postDelayed(this, Math.min(1000, left));
                 return;
             }
@@ -41,7 +42,23 @@ public class PlayerActivity extends Activity {
             player.play();
         }
     };
+    /**
+     * A paused film or episode holds its connection open without reading; panels dropped such idle connections and
+     * then refused the reconnect with HTTP 458. After a short pause the connection is closed cleanly (the last picture
+     * stays on screen); Play opens a new one at the same position.
+     */
+    private static final long VOD_PAUSE_RELEASE_MS = 20000;
+    private boolean vodReleased;
+    private final Runnable releasePausedVod = () -> {
+        if (player == null || !this.onDemand || player.getPlayWhenReady() || player.getPlayerError() != null
+                || player.getPlaybackState() == Player.STATE_IDLE || player.getPlaybackState() == Player.STATE_ENDED) return;
+        saveWatchProgress();
+        vodReleased = true;
+        PlaybackDiagnostics.vodPauseRelease();
+        player.stop();
+    };
     private PlayerView view;
+    private Button retry;
     private LinearLayout error;
     private TextView message,title;
     private LiveChannelQueue channelQueue;
@@ -93,6 +110,7 @@ public class PlayerActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_SECURE);
         FrameLayout root=new FrameLayout(this); root.setBackgroundColor(0xFF000000);
         view=new PlayerView(this); view.setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING);
+        if(onDemand) view.setKeepContentOnPlayerReset(true); // the last picture stays while a long pause has released the connection
         View progressBar=view.findViewById(androidx.media3.ui.R.id.exo_progress);
         if(progressBar instanceof androidx.media3.ui.DefaultTimeBar) {
             androidx.media3.ui.DefaultTimeBar timeBar=(androidx.media3.ui.DefaultTimeBar)progressBar;
@@ -136,7 +154,7 @@ public class PlayerActivity extends Activity {
         error=new LinearLayout(this); error.setOrientation(LinearLayout.VERTICAL); error.setGravity(Gravity.CENTER);
         error.setBackgroundColor(0xEE141A27); error.setPadding(dp(24),dp(20),dp(24),dp(20));
         message=new TextView(this); message.setTextColor(-1); message.setTextSize(17); error.addView(message);
-        Button retry=action("Spróbuj ponownie"); error.addView(retry);
+        retry=action("Spróbuj ponownie"); error.addView(retry);
         retry.setOnClickListener(v -> {
             if (player == null) return;
             error.setVisibility(View.GONE);
@@ -479,6 +497,13 @@ public class PlayerActivity extends Activity {
                 if (playing && vodSessionAttempts > 0) infoHandler.postDelayed(allowVodRenewal, 60000);
             }
             @Override public void onPlayWhenReadyChanged(boolean ready, int reason) {
+                if (player == current && onDemand) {
+                    infoHandler.removeCallbacks(releasePausedVod);
+                    if (ready) {
+                        if (vodReleased && current.getPlaybackState() == Player.STATE_IDLE && current.getPlayerError() == null) current.prepare();
+                        vodReleased = false;
+                    } else infoHandler.postDelayed(releasePausedVod, VOD_PAUSE_RELEASE_MS);
+                }
                 if (!ready && player == current && onDemand) {
                     infoHandler.removeCallbacks(renewVod);
                     PlaybackException failure = current.getPlayerError();
@@ -490,6 +515,7 @@ public class PlayerActivity extends Activity {
                 if(player!=current) return;
                 if(!onDemand && recovery!=null && recovery.handles(e)) return; // live TV reconnects silently
                 message.setText(AndroidPlaybackErrors.message(e));
+                retry.setText("Spróbuj ponownie");
                 androidRestart.setVisibility(onDemand && (AndroidPlaybackErrors.status(e)==416 || e.errorCode==PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE)?View.VISIBLE:View.GONE);
                 error.setVisibility(View.VISIBLE);
                 if (onDemand && current.getPlayWhenReady() && AndroidPlaybackErrors.status(e) == 458) {
@@ -627,7 +653,9 @@ public class PlayerActivity extends Activity {
     private void closeRecovery() {
         infoHandler.removeCallbacks(renewVod);
         infoHandler.removeCallbacks(allowVodRenewal);
+        infoHandler.removeCallbacks(releasePausedVod);
         vodSessionAttempts = 0;
+        vodReleased = false;
         if(recovery!=null) { recovery.close(); recovery=null; }
     }
     @Override protected void onSaveInstanceState(Bundle out) {

@@ -43,6 +43,6 @@ final class PlaybackNetwork {
         ExtractorsFactory extractors=delimiters
             ?new DefaultExtractorsFactory().setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES)
             :PlaybackExtractors.create();
-        return new DefaultMediaSourceFactory(media,extractors).setLoadErrorHandlingPolicy(new AndroidLoadErrorPolicy());
+        return new DefaultMediaSourceFactory(media,extractors).setLoadErrorHandlingPolicy(new AndroidLoadErrorPolicy(live==null));
     }
 }

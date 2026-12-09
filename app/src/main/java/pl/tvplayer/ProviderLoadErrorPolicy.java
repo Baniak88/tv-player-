@@ -22,6 +22,9 @@ final class ProviderLoadErrorPolicy extends DefaultLoadErrorHandlingPolicy {
     @Override public long getRetryDelayMsFor(LoadErrorInfo info) {
         for (Throwable cause = info.exception; cause != null; cause = cause.getCause()) {
             if (cause instanceof HttpDataSource.InvalidResponseCodeException response && response.responseCode == 458) {
+                // A film that already downloaded data plays on from its buffer: keep retrying quietly for about a
+                // minute and a half (the panel refused reconnects for about a minute in the field).
+                if (onDemand && info.loadEventInfo.bytesLoaded > 0) return info.errorCount <= 8 ? 10000 : C.TIME_UNSET;
                 if (info.errorCount > 2) return C.TIME_UNSET;
                 for (Map.Entry<String, List<String>> header : response.headerFields.entrySet()) {
                     if ("Retry-After".equalsIgnoreCase(header.getKey()) && !header.getValue().isEmpty()) {
