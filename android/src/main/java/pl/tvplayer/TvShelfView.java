@@ -69,8 +69,9 @@ final class TvShelfView extends RecyclerView {
         adapter.notifyDataSetChanged();
         // The home banner was laid out at zero height before the library rows arrived; start at the very top then.
         boolean banner=featured()!=null && (anchor==null || anchor.firstVisible()<=1);
-        if(banner && !focus && !keep) vertical.scrollToPositionWithOffset(0,0);
+        if(banner) vertical.scrollToPositionWithOffset(0,0);
         else if(anchor!=null) vertical.scrollToPositionWithOffset(anchor.firstVisible(),anchor.top());
+        if(banner && anchor!=null && anchor.shelfIndex()==0 && rowIndex(anchor.shelfKey())==0) anchor=null; // focusing the first tile must not scroll the banner away
         if((focus || keep) && !shelves.isEmpty()) focus(selectedShelf,selectedIndex,anchor);
     }
     Channel selected() { return selectedChannel; }
