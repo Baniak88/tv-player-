@@ -9,8 +9,6 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.io.RandomAccessFile;
-import java.nio.ByteBuffer;
-import java.nio.channels.ClosedChannelException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -143,9 +141,14 @@ final class VodStreamBuffer {
             }
             if(connect) { startAt(position); continue; }
             try {
-                int count=source.data.getChannel().read(ByteBuffer.wrap(target,offset,(int)Math.min(length,source.end-position)),position-source.start);
+                // RandomAccessFile, not its FileChannel: a canceled read (seek, restart) interrupts this thread, and an
+                // interrupted FileChannel closes itself for every later reader.
+                int count;
+                synchronized(source.data) { source.data.seek(position-source.start); count=source.data.read(target,offset,(int)Math.min(length,source.end-position)); }
                 if(count>0) return count;
-            } catch(ClosedChannelException trimmed) { /* the range was removed meanwhile: look again */ }
+            } catch(IOException closed) {
+                synchronized(lock) { if(ranges.contains(source)) throw closed; } // otherwise removed to free space: look again
+            }
             if(Thread.currentThread().isInterrupted()) throw new InterruptedIOException("Odczyt anulowany.");
         }
     }
@@ -238,7 +241,7 @@ final class VodStreamBuffer {
                     return;
                 }
                 if(count<=0) continue;
-                range.data.getChannel().write(ByteBuffer.wrap(buffer,0,count),range.end-range.start);
+                synchronized(range.data) { range.data.seek(range.end-range.start); range.data.write(buffer,0,count); }
                 attempt=0;
                 synchronized(lock) { range.end+=count; lock.notifyAll(); }
             }
