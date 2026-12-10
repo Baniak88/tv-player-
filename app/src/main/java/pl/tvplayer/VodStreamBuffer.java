@@ -72,7 +72,8 @@ final class VodStreamBuffer {
 
     private static final class Range {
         final long start; final File file; final RandomAccessFile data;
-        volatile long end; boolean ended,failed,stopped;
+        volatile long end; boolean ended,failed,stopped,kick;
+        volatile IOException lastError; long lastAttempt;
         DataSource connection;
         Range(long start,File file) throws IOException { this.start=start; this.end=start; this.file=file; this.data=new RandomAccessFile(file,"rw"); }
     }
@@ -107,6 +108,8 @@ final class VodStreamBuffer {
             if(released) throw new IOException("Odtwarzanie zostało zamknięte.");
             readerPosition=position;
             connect=!(total!=C.LENGTH_UNSET && position>=total) && find(position)==null && !waitsForActive(position);
+            // The player retries after a reported error: let a waiting reconnect try now instead of at its schedule.
+            if(active!=null && active.lastError!=null) { active.kick=true; lock.notifyAll(); }
         }
         if(connect) startAt(position);
         synchronized(lock) { return total==C.LENGTH_UNSET?C.LENGTH_UNSET:Math.max(0,total-position); }
@@ -128,6 +131,10 @@ final class VodStreamBuffer {
                         IOException error=failure; failure=null; downloading.stopped=true; active=null; throw error;
                     }
                     if(waitsForActive(position)) {
+                        // Everything downloaded is used up and the connection is broken: tell the player now (it shows
+                        // the reason and retries) instead of a silent wait; the download keeps reconnecting meanwhile.
+                        IOException broken=downloading.lastError;
+                        if(broken!=null && position>=downloading.end) throw broken;
                         try { lock.wait(1000); } catch(InterruptedException canceled) { Thread.currentThread().interrupt(); throw new InterruptedIOException("Odczyt anulowany."); }
                         continue;
                     }
@@ -206,10 +213,12 @@ final class VodStreamBuffer {
                     long wait=RECONNECT_WAITS_MS[attempt++];
                     report("vod_buffer_reconnect attempt="+attempt+" wait_ms="+wait+" offset="+range.end);
                     if(!pause(range,wait)) return;
+                    range.lastAttempt=android.os.SystemClock.elapsedRealtime();
                     DataSource next=factory.createDataSource();
                     try { next.open(new DataSpec.Builder().setUri(uri).setPosition(range.end).build()); }
-                    catch(IOException | RuntimeException error) { lastError=asIo(error); closeQuietly(next); continue; }
+                    catch(IOException | RuntimeException error) { lastError=asIo(error); range.lastError=lastError; closeQuietly(next); continue; }
                     synchronized(range) { if(range.stopped || released) { closeQuietly(next); return; } range.connection=next; }
+                    range.lastError=null;
                     continue;
                 }
                 long ahead=range.end-readerPosition;
@@ -220,7 +229,9 @@ final class VodStreamBuffer {
                 try { count=connection.read(buffer,0,trickle?TRICKLE_BYTES:buffer.length); }
                 catch(IOException | RuntimeException error) {
                     if(range.stopped || released) return;
-                    lastError=asIo(error); report("vod_buffer_dropped offset="+range.end); closeConnection(range); continue;
+                    lastError=asIo(error); report("vod_buffer_dropped offset="+range.end); closeConnection(range);
+                    synchronized(lock) { range.lastError=lastError; range.lastAttempt=android.os.SystemClock.elapsedRealtime(); lock.notifyAll(); }
+                    continue;
                 }
                 if(count==C.RESULT_END_OF_INPUT) {
                     synchronized(lock) { range.ended=true; if(total==C.LENGTH_UNSET) total=range.end; lock.notifyAll(); }
@@ -240,7 +251,9 @@ final class VodStreamBuffer {
         synchronized(lock) {
             long until=android.os.SystemClock.elapsedRealtime()+ms;
             while(!range.stopped && !released) {
-                long left=until-android.os.SystemClock.elapsedRealtime(); if(left<=0) return true;
+                long now=android.os.SystemClock.elapsedRealtime(),left=until-now; if(left<=0) return true;
+                // A reconnect asked for by the player, at most one attempt every 3 s.
+                if(range.kick && range.connection==null) { long gap=range.lastAttempt+3000-now; if(gap<=0) { range.kick=false; return true; } left=Math.min(left,gap); }
                 try { lock.wait(left); } catch(InterruptedException interrupted) { return false; }
             }
             return false;
