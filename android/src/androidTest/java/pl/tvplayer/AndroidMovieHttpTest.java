@@ -99,6 +99,27 @@ public class AndroidMovieHttpTest {
         assertEquals(data.length-500000,source.open(new DataSpec.Builder().setUri(url).setPosition(500000).build())); readExactly(source,data,500000,1024); source.close();
         assertEquals(3,requests.get());
     }
+    @Test public void pauseAndSeeksAreServedFromOneDownloadingConnection() throws Exception {
+        byte[] data=new byte[4*1024*1024]; for(int i=0;i<data.length;i++) data[i]=(byte)(i*17+i/9);
+        AtomicInteger requests=new AtomicInteger();
+        server.setDispatcher(new Dispatcher() { public MockResponse dispatch(RecordedRequest request) {
+            // A panel with one connection per account: any second request is refused.
+            if(requests.incrementAndGet()>1) return new MockResponse().setResponseCode(458);
+            return new MockResponse().setHeader("Content-Type","video/mp2t").setBody(new okio.Buffer().write(data));
+        }}); server.start();
+        Uri address=Uri.parse(server.url("/series/episode.mkv?ticket=one").toString());
+        DataSource.Factory upstream=new DefaultDataSource.Factory(context(),AndroidHttpSource::new);
+        DataSource source=BufferedVodDataSource.factory(context(),upstream).createDataSource();
+        try {
+            assertEquals(data.length,source.open(new DataSpec(address))); readExactly(source,data,0,65536); source.close();
+            Thread.sleep(1500); // paused: the player reads nothing, the connection stays with the buffer
+            assertEquals(data.length-3000000,source.open(new DataSpec.Builder().setUri(address).setPosition(3000000).build())); readExactly(source,data,3000000,65536); source.close();
+            assertEquals(data.length-100000,source.open(new DataSpec.Builder().setUri(address).setPosition(100000).build())); readExactly(source,data,100000,65536); source.close();
+            source.open(new DataSpec.Builder().setUri(address).setPosition(data.length-10).build()); readExactly(source,data,data.length-10,10);
+            assertEquals(C.RESULT_END_OF_INPUT,source.read(new byte[1],0,1)); source.close();
+            assertEquals("Pause, forward and backward seeks must not open another connection",1,requests.get());
+        } finally { VodStreamBuffer.release(address); }
+    }
     private static void readExactly(DataSource source,byte[] expected,int from,int length) throws IOException {
         byte[] result=new byte[length]; int offset=0; while(offset<length) { int count=source.read(result,offset,length-offset); assertTrue(count>0); offset+=count; }
         assertArrayEquals(Arrays.copyOfRange(expected,from,from+length),result);

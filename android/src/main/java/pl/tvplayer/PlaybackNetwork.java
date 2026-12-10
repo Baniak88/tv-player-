@@ -33,8 +33,8 @@ final class PlaybackNetwork {
 
     static DefaultMediaSourceFactory sources(Context context,Channel live) {
         DefaultDataSource.Factory upstream=new DefaultDataSource.Factory(context.getApplicationContext(),AndroidHttpSource::new);
-        // Films and episodes: seeking forward keeps the single connection the provider allows (see SeekReuseDataSource).
-        DataSource.Factory media = () -> new SeekReuseDataSource(upstream.createDataSource());
+        // Films and episodes: one connection downloads to the cache and is never left idle (see VodStreamBuffer).
+        DataSource.Factory media = BufferedVodDataSource.factory(context, upstream);
         if (live != null) {
             GuideRepository guide = GuideRepository.get(context);
             media = () -> new EitDataSource(upstream.createDataSource(), live, guide);

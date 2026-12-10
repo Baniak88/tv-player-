@@ -94,6 +94,7 @@ public class PlayerActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         DisplaySettings.apply(this);
         super.onCreate(state);
+        VodStreamBuffer.events=PlaybackDiagnostics::vodBuffer;
         if(state!=null && state.getBundle("live_channel")!=null) getIntent().replaceExtras(state.getBundle("live_channel"));
         url=getIntent().getStringExtra("url"); if(url==null) { finish(); return; }
         television=getIntent().getBooleanExtra("television",false) || (getResources().getConfiguration().uiMode & Configuration.UI_MODE_TYPE_MASK)==Configuration.UI_MODE_TYPE_TELEVISION;
@@ -176,7 +177,10 @@ public class PlayerActivity extends Activity {
                 if(requested!=sensorOrientation) { sensorOrientation=requested; setRequestedOrientation(requested); revealLiveControls(); }
             }
         };
-        if(!television) adjustments=new PlaybackAdjustments(this,root,state);
+        // The phone opens the player in its TV layout; brightness and volume gestures depend on the touch screen, not on it.
+        boolean touchScreen=getResources().getConfiguration().touchscreen!=Configuration.TOUCHSCREEN_NOTOUCH
+            && (getResources().getConfiguration().uiMode & Configuration.UI_MODE_TYPE_MASK)!=Configuration.UI_MODE_TYPE_TELEVISION;
+        if(!television || touchScreen) adjustments=new PlaybackAdjustments(this,root,state);
         AndroidLayout.insets(root); setContentView(root); updateFullscreen(); androidPlayerPadding(); Ui.localize(root);
         if(!onDemand) loadChannelQueue();
         // The system may drop the fullscreen flags (focus change, dialogs, rotation); restore them.
@@ -502,7 +506,7 @@ public class PlayerActivity extends Activity {
                     if (ready) {
                         if (vodReleased && current.getPlaybackState() == Player.STATE_IDLE && current.getPlayerError() == null) current.prepare();
                         vodReleased = false;
-                    } else infoHandler.postDelayed(releasePausedVod, VOD_PAUSE_RELEASE_MS);
+                    } // paused films keep their connection: VodStreamBuffer trickles it so the provider never drops it
                 }
                 if (!ready && player == current && onDemand) {
                     infoHandler.removeCallbacks(renewVod);
@@ -647,7 +651,8 @@ public class PlayerActivity extends Activity {
         if(adjustments!=null) adjustments.dismissFeedback();
         if(player!=null) { saveWatchProgress(); closeRecovery(); view.setPlayer(null); player.release(); player=null; }
         stopStreamObservation();
-        if(rotation!=null) rotation.disable(); guideWorker.shutdown(); super.onDestroy();
+        if(rotation!=null) rotation.disable(); guideWorker.shutdown(); if(onDemand && isFinishing()) VodStreamBuffer.release(android.net.Uri.parse(url)); // the downloaded film and its connection end with the player
+        super.onDestroy();
     }
     private void stopStreamObservation() { if(streamObserved) { GuideRepository.get(this).streamStopped(liveChannel()); streamObserved=false; } }
     private void closeRecovery() {

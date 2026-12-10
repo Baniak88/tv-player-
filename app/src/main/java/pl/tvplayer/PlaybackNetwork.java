@@ -13,8 +13,8 @@ final class PlaybackNetwork {
             .setUserAgent(SourceClient.PLAYER_AGENT).setConnectTimeoutMs(10000).setReadTimeoutMs(12000)
             .setAllowCrossProtocolRedirects(true); // films and episodes are often redirected from http to an https CDN
         DefaultDataSource.Factory upstream=new DefaultDataSource.Factory(context.getApplicationContext(),http);
-        // Films and episodes: seeking forward keeps the single connection the provider allows (see SeekReuseDataSource).
-        if(live==null) return new DefaultMediaSourceFactory(() -> new SeekReuseDataSource(upstream.createDataSource()),PlaybackExtractors.create()).setLoadErrorHandlingPolicy(new ProviderLoadErrorPolicy(true));
+        // Films and episodes: one connection downloads to the cache and is never left idle (see VodStreamBuffer).
+        if(live==null) return new DefaultMediaSourceFactory(BufferedVodDataSource.factory(context,upstream),PlaybackExtractors.create()).setLoadErrorHandlingPolicy(new ProviderLoadErrorPolicy(true));
         GuideRepository guide=GuideRepository.get(context);
         return new DefaultMediaSourceFactory(() -> new EitDataSource(upstream.createDataSource(),live,guide),PlaybackExtractors.create()).setLoadErrorHandlingPolicy(new ProviderLoadErrorPolicy());
     }

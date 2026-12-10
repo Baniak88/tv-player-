@@ -485,7 +485,7 @@ public class PlayerActivity extends Activity {
                 if(ready) {
                     if(vodReleased && current.getPlaybackState()==Player.STATE_IDLE && current.getPlayerError()==null) current.prepare();
                     vodReleased=false;
-                } else infoHandler.postDelayed(releasePausedVod,VOD_PAUSE_RELEASE_MS);
+                } // paused films keep their connection: VodStreamBuffer trickles it so the provider never drops it
             }
             @Override public void onPlayerError(PlaybackException e) {
                 if(player!=current) return;
@@ -607,7 +607,8 @@ public class PlayerActivity extends Activity {
         if(adjustments!=null) adjustments.dismissFeedback();
         if(player!=null) { saveWatchProgress(); closeRecovery(); view.setPlayer(null); player.release(); player=null; }
         stopStreamObservation();
-        if(rotation!=null) rotation.disable(); guideWorker.shutdown(); super.onDestroy();
+        if(rotation!=null) rotation.disable(); guideWorker.shutdown(); if(onDemand && isFinishing()) VodStreamBuffer.release(android.net.Uri.parse(url)); // the downloaded film and its connection end with the player
+        super.onDestroy();
     }
     private void stopStreamObservation() { if(streamObserved) { GuideRepository.get(this).streamStopped(liveChannel()); streamObserved=false; } }
     private void closeRecovery() {
