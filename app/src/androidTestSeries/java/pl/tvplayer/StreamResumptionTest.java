@@ -39,7 +39,7 @@ public class StreamResumptionTest {
                 recovery[0]=new PlaybackRecovery(player[0],true,text -> { }); recovery[0].onRetry(() -> recovering.set(true));
                 player[0].setMediaItem(new MediaItem.Builder().setUri(address).setMimeType(MimeTypes.VIDEO_MP2T).build()); player[0].prepare(); player[0].play();
             });
-            try { assertTrue("Stream never began before transport failure",firstReady.await(30,TimeUnit.SECONDS)); assertTrue("Playback did not recover after a mid-stream disconnect",resumed.await(60,TimeUnit.SECONDS)); assertTrue(recovering.get()); } // films may resume from the part already downloaded to the cache, without a new request
+            try { assertTrue("Stream never began before transport failure",firstReady.await(30,TimeUnit.SECONDS)); if(!resumed.await(60,TimeUnit.SECONDS)) { String[] state={""}; instrument.runOnMainSync(() -> state[0]="state="+player[0].getPlaybackState()+" playWhenReady="+player[0].getPlayWhenReady()+" position="+player[0].getCurrentPosition()+" buffered="+player[0].getBufferedPosition()+" error="+player[0].getPlayerError()+(player[0].getPlayerError()==null?"":" cause="+player[0].getPlayerError().getCause())); fail("Playback did not recover after a mid-stream disconnect: requests="+requests.get()+" recovering="+recovering.get()+" "+state[0]); } assertTrue(recovering.get()); } // films may resume from the part already downloaded to the cache, without a new request
             finally { instrument.runOnMainSync(() -> { recovery[0].close(); player[0].release(); }); }
         }
     }

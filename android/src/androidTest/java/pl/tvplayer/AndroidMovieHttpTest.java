@@ -248,11 +248,15 @@ public class AndroidMovieHttpTest {
     }
 
     @Test public void emptySeriesInPanelPlaylistLoadsProvidersSeriesCatalogue() throws Exception {
-        server.enqueue(new MockResponse().setBody("#EXTM3U\n#EXTINF:-1,TV\n/live/test.ts\n"));
-        server.enqueue(new MockResponse().setBody("{\"user_info\":{\"auth\":1,\"status\":\"Active\"}}"));
-        server.enqueue(new MockResponse().setBody("[{\"category_id\":\"3\",\"category_name\":\"Seriale\"}]"));
-        server.enqueue(new MockResponse().setBody("[{\"series_id\":7,\"name\":\"Serial panelu\",\"category_id\":\"3\"}]"));
-        server.start();
+        // Answer by URL, not by arrival order: the catalogue requests may run in parallel.
+        server.setDispatcher(new Dispatcher() { public MockResponse dispatch(RecordedRequest request) {
+            String path=request.getPath()==null?"":request.getPath();
+            if(path.startsWith("/get.php")) return new MockResponse().setBody("#EXTM3U\n#EXTINF:-1,TV\n/live/test.ts\n");
+            if(path.contains("action=get_series_categories")) return new MockResponse().setBody("[{\"category_id\":\"3\",\"category_name\":\"Seriale\"}]");
+            if(path.contains("action=get_series")) return new MockResponse().setBody("[{\"series_id\":7,\"name\":\"Serial panelu\",\"category_id\":\"3\"}]");
+            if(path.startsWith("/player_api.php")) return new MockResponse().setBody("{\"user_info\":{\"auth\":1,\"status\":\"Active\"}}");
+            return new MockResponse().setResponseCode(404);
+        }}); server.start();
         List<Channel> items = AndroidM3uLibrary.load(new SourceClient(),server.url("/get.php?username=test&password=test").toString(), text -> {});
         assertEquals(2,items.size());
         assertEquals("series",items.get(1).section());
