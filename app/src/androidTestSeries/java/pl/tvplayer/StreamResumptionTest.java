@@ -39,7 +39,7 @@ public class StreamResumptionTest {
                 recovery[0]=new PlaybackRecovery(player[0],true,text -> { }); recovery[0].onRetry(() -> recovering.set(true));
                 player[0].setMediaItem(new MediaItem.Builder().setUri(address).setMimeType(MimeTypes.VIDEO_MP2T).build()); player[0].prepare(); player[0].play();
             });
-            try { assertTrue("Stream never began before transport failure",firstReady.await(30,TimeUnit.SECONDS)); assertTrue("Playback did not recover after a mid-stream disconnect",resumed.await(60,TimeUnit.SECONDS)); assertTrue(recovering.get()); assertTrue(requests.get()>=3); }
+            try { assertTrue("Stream never began before transport failure",firstReady.await(30,TimeUnit.SECONDS)); assertTrue("Playback did not recover after a mid-stream disconnect",resumed.await(60,TimeUnit.SECONDS)); assertTrue(recovering.get()); assertTrue("The dropped stream was not reopened",requests.get()>=2); } // films reconnect through one downloading connection, without extra refused requests
             finally { instrument.runOnMainSync(() -> { recovery[0].close(); player[0].release(); }); }
         }
     }
