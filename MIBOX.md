@@ -24,6 +24,8 @@ Brak dźwięku z kanałów AC3/E-AC3 przez amplituner lub TV: **Opcje odtwarzani
 
 ## Instalacja
 
+APK do pobrania bez logowania: https://github.com/Baniak88/tv-player-/releases/download/v0.9.6-mibox-preview/OKTV-Player-MiBox-0.9.6-mibox.apk
+
 ### Sposób 1: pendrive (najprostszy)
 
 1. Skopiuj `OKTV-Player-MiBox.apk` z paczki na pendrive i podłącz go do portu USB Mi Boxa.
@@ -72,4 +74,4 @@ python3 -m unittest discover -s scripts/tests -v
 python3 scripts/package-mibox.py
 ```
 
-APK: `mibox/build/outputs/apk/debug/mibox-debug.apk`, paczka: `dist/OKTV-MiBox.zip`. Workflow **Mi Box S** publikuje wydanie `v0.9.6-mibox-preview` tylko przy ręcznym uruchomieniu.
+APK: `mibox/build/outputs/apk/debug/mibox-debug.apk`, paczka: `dist/OKTV-MiBox.zip`. Workflow **Mi Box S** publikuje wydanie `v0.9.6-mibox-preview` przy ręcznym uruchomieniu oraz przy pushu na gałąź wersji Mi Box.
