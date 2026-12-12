@@ -1,0 +1,63 @@
+name: Mi Box S
+# Separate build of the Xiaomi Mi Box S version (pl.tvplayer.mibox). Independent of the Fire TV, Samsung and phone workflows.
+on:
+  push:
+    paths: ['mibox/**', 'tv/src/main/**', 'app/src/main/**', 'app/src/test/**', 'settings.gradle', 'scripts/*mibox*', 'scripts/tests/test_mibox_installer.py', 'MIBOX.md', '.github/workflows/mibox.yml']
+  pull_request:
+    paths: ['mibox/**', 'tv/src/main/**', 'app/src/main/**', 'app/src/test/**', 'settings.gradle', 'scripts/*mibox*', 'scripts/tests/test_mibox_installer.py', 'MIBOX.md', '.github/workflows/mibox.yml']
+  workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  mibox-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: android-actions/setup-android@v3
+        with: {packages: platform-tools, log-accepted-android-sdk-licenses: false}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.9'}
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - run: gradle :app:testDebugUnitTest :mibox:lintDebug :mibox:assembleDebug --no-daemon
+      - name: Check signature, package and profile
+        run: |
+          apk=mibox/build/outputs/apk/debug/mibox-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
+          badging=$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk"); echo "$badging"
+          grep -q "package: name='pl.tvplayer.mibox'" <<<"$badging"
+          grep -q "sdkVersion:'28'" <<<"$badging"
+          grep -q "leanback-launchable-activity: name='pl.tvplayer.TvActivity'" <<<"$badging"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree "$apk" AndroidManifest.xml | grep -A1 'pl.tvplayer.device_profile' | grep -q 'mibox_s'
+      - name: Test and package Mi Box installer
+        run: |
+          bash -n scripts/install-mibox.sh
+          python3 -m unittest discover -s scripts/tests -p 'test_mibox_installer.py' -v
+          python3 scripts/package-mibox.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mibox-s
+          path: |
+            dist/OKTV-MiBox.zip
+            mibox/build/outputs/apk/debug/mibox-debug.apk
+  publish-mibox:
+    # Validation runs on every push; publishing a preview is a manual action.
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    needs: mibox-build
+    runs-on: ubuntu-latest
+    permissions: {contents: write}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {name: mibox-s, path: out}
+      - name: Publish Mi Box package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cp out/mibox/build/outputs/apk/debug/mibox-debug.apk OKTV-Player-MiBox-0.9.6-mibox.apk
+          gh release create v0.9.6-mibox-preview --target "$GITHUB_SHA" --prerelease --title "OKTV Player Mi Box 0.9.6 Preview" --notes "Osobna wersja dla Xiaomi Mi Box S (MDZ-22-AB / MIBOX4, Android TV 9). Pakiet pl.tvplayer.mibox instaluje się obok wersji Fire TV i nie zastępuje jej. Dopasowanie odświeżania HDMI do materiału (50 Hz dla kanałów 25/50 kl./s) i ustawienia pamięci dla 2 GB RAM. Instrukcja: CZYTAJ-MIBOX.md w paczce ZIP."
+          gh release upload v0.9.6-mibox-preview OKTV-Player-MiBox-0.9.6-mibox.apk out/dist/OKTV-MiBox.zip

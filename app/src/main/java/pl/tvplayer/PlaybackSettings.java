@@ -11,7 +11,7 @@ final class PlaybackSettings {
     static DefaultLoadControl loadControl(Context context) {
         boolean weak=weakInternet(context);
         return new DefaultLoadControl.Builder().setBufferDurationsMs(weak?15000:5000,weak?45000:20000,weak?4000:1500,weak?6000:3000)
-            .setTargetBufferBytes(32*1024*1024).setPrioritizeTimeOverSizeThresholds(false).setBackBuffer(10000,true).build();
+            .setTargetBufferBytes(DeviceProfile.targetBufferBytes(context)).setPrioritizeTimeOverSizeThresholds(false).setBackBuffer(10000,true).build();
     }
     static TrackSelectionParameters tracks(Context context,TrackSelectionParameters current) {
         boolean weak=weakInternet(context);

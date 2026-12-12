@@ -16,7 +16,7 @@ final class ImageLoader {
     private static ImageLoader instance;
     private final OkHttpClient client;
     private final LruCache<String,Bitmap> memory;
-    private final ThreadPoolExecutor pool=new ThreadPoolExecutor(4,4,0,TimeUnit.MILLISECONDS,new ArrayBlockingQueue<>(96));
+    private final ThreadPoolExecutor pool;
     private final Handler main=new Handler(Looper.getMainLooper());
     private final Map<String,Work> pending=new HashMap<>();
     private final Map<String,Long> failures=new LinkedHashMap<>();
@@ -25,8 +25,9 @@ final class ImageLoader {
     private record Binding(String url,int width,int height) {}
     static synchronized ImageLoader get(Context context) { if(instance==null) instance=new ImageLoader(context.getApplicationContext()); return instance; }
     private ImageLoader(Context context) {
-        client=new OkHttpClient.Builder().connectTimeout(5,TimeUnit.SECONDS).readTimeout(8,TimeUnit.SECONDS).callTimeout(12,TimeUnit.SECONDS).cache(new Cache(new File(context.getCacheDir(),"images"),80L*1024*1024)).build();
-        int kb=(int)Math.max(8192,Math.min(32768,Runtime.getRuntime().maxMemory()/1024/8)); memory=new LruCache<String,Bitmap>(kb) { @Override protected int sizeOf(String key,Bitmap bitmap) { return Math.max(1,bitmap.getByteCount()/1024); } };
+        client=new OkHttpClient.Builder().connectTimeout(5,TimeUnit.SECONDS).readTimeout(8,TimeUnit.SECONDS).callTimeout(12,TimeUnit.SECONDS).cache(new Cache(new File(context.getCacheDir(),"images"),DeviceProfile.artworkDiskBytes(context))).build();
+        int threads=DeviceProfile.artworkThreads(context); pool=new ThreadPoolExecutor(threads,threads,0,TimeUnit.MILLISECONDS,new ArrayBlockingQueue<>(threads*24));
+        int kb=DeviceProfile.artworkMemoryKb(context,Runtime.getRuntime().maxMemory()); memory=new LruCache<String,Bitmap>(kb) { @Override protected int sizeOf(String key,Bitmap bitmap) { return Math.max(1,bitmap.getByteCount()/1024); } };
     }
     private static int bucket(int pixels) { return Math.max(32,((Math.max(1,pixels)+31)/32)*32); }
     /** Stop artwork for a covered activity while its player owns the connection. */

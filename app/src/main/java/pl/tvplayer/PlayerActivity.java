@@ -35,6 +35,7 @@ public class PlayerActivity extends Activity {
     private static final int RECORD_FILE=72;
     private int recordingMinutes=60;
     private boolean streamObserved;
+    private DisplayRateMatcher rateMatcher;
     private Channel liveChannel() {
         return new Channel(getIntent().getStringExtra("name"),url,getIntent().getStringExtra("group"),getIntent().getStringExtra("epgId"),onDemand?"movie":"tv",
             getIntent().getStringExtra("guide"),getIntent().getIntExtra("days",0),getIntent().getStringExtra("timezone"));
@@ -52,6 +53,7 @@ public class PlayerActivity extends Activity {
         url=getIntent().getStringExtra("url"); if(url==null) { finish(); return; }
         television=getIntent().getBooleanExtra("television",false) || (getResources().getConfiguration().uiMode & Configuration.UI_MODE_TYPE_MASK)==Configuration.UI_MODE_TYPE_TELEVISION;
         if(television) sensorOrientation=ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE;
+        if(television && DeviceProfile.refreshMatchingAvailable(this)) rateMatcher=new DisplayRateMatcher(this);
         String kind=getIntent().getStringExtra("kind");
         onDemand=kind!=null?!kind.equals("tv"):!Channel.infer(url,"","").equals("tv");
         try {
@@ -213,8 +215,10 @@ public class PlayerActivity extends Activity {
         if(adjustments!=null) labels.add("Głośność i jasność");
         labels.add("Połączenie internetowe");
         if(television) labels.add("Zgodność dźwięku");
+        if(rateMatcher!=null) labels.add("Odświeżanie obrazu (Hz)");
         new AlertDialog.Builder(this).setTitle("Opcje odtwarzania").setAdapter(optionRows(labels),(d,i) -> {
             if(labels.get(i).equals("Zgodność dźwięku")) { chooseAudioOutput(); return; }
+            if(labels.get(i).equals("Odświeżanie obrazu (Hz)")) { chooseRefreshMatching(); return; }
             if(labels.get(i).equals("Połączenie internetowe")) { PlaybackSettings.choose(this,() -> {
                 boolean playing=player!=null && player.getPlayWhenReady();
                 TrackSelectionParameters selections=player==null?null:player.getTrackSelectionParameters();
@@ -239,6 +243,18 @@ public class PlayerActivity extends Activity {
                 case 5: if(RecordingService.active) stopService(new android.content.Intent(this,RecordingService.class)); else chooseRecording(); break;
             }
         }).show();
+    }
+    private void chooseRefreshMatching() {
+        boolean previous=DeviceProfile.refreshMatching(this);
+        TextView note=new TextView(this); note.setTextSize(13); note.setPadding(dp(20),dp(8),dp(20),dp(8));
+        note.setText("Telewizor przełącza HDMI na częstotliwość kanału, np. 50 Hz dla polskich kanałów 25/50 kl./s. Usuwa to szarpanie obrazu. Przy zmianie częstotliwości ekran może zgasnąć na 1–3 s. Rozdzielczość się nie zmienia.");
+        new AlertDialog.Builder(this).setTitle("Odświeżanie obrazu").setView(note)
+            .setSingleChoiceItems(new String[]{"Dopasuj do materiału (zalecane)","Stała częstotliwość systemu"},previous?0:1,(dialog,index) -> {
+                dialog.dismiss(); boolean enabled=index==0; if(enabled==previous) return;
+                DeviceProfile.refreshMatching(this,enabled);
+                rateMatcher.reset(); rateMatcher.detach();
+                if(enabled && player!=null) { rateMatcher.attach(player); rateMatcher.tracksChanged(player.getCurrentTracks()); }
+            }).setNegativeButton("Zamknij",null).show();
     }
     private void chooseAudioOutput() {
         boolean previous=PlaybackAudio.pcm(this);
@@ -315,7 +331,9 @@ public class PlayerActivity extends Activity {
         } catch(IllegalStateException | IllegalArgumentException e) { enteringPip=false; updateFullscreen(); Toast.makeText(this,"Nie można włączyć PiP. Sprawdź ustawienia aplikacji.",Toast.LENGTH_LONG).show(); }
     }
     @Override public void onPictureInPictureModeChanged(boolean inPip,Configuration config) {
-        super.onPictureInPictureModeChanged(inPip,config); toolbar.setVisibility(inPip?View.GONE:View.VISIBLE); view.setUseController(!inPip && liveInfo==null);
+        super.onPictureInPictureModeChanged(inPip,config);
+        if(rateMatcher!=null) { if(inPip) rateMatcher.reset(); else if(player!=null) rateMatcher.tracksChanged(player.getCurrentTracks()); }
+        toolbar.setVisibility(inPip?View.GONE:View.VISIBLE); view.setUseController(!inPip && liveInfo==null);
         if(liveInfo!=null) setLiveInfoVisible(false);
         enteringPip=false; if(inPip && rotation!=null) rotation.disable();
         if(!inPip) { updateFullscreen(); revealLiveControls(); }
@@ -375,13 +393,14 @@ public class PlayerActivity extends Activity {
         final ExoPlayer current=player; view.setPlayer(!television && !onDemand?channelControls(player):player);
         if(!television && !onDemand) describeChannelButtons();
         playbackListener=new Player.Listener() {
-            @Override public void onTracksChanged(Tracks tracks) { if(player==current && liveInfo!=null) liveInfo.audio(PlaybackAudio.description(tracks)); }
+            @Override public void onTracksChanged(Tracks tracks) { if(player!=current) return; if(liveInfo!=null) liveInfo.audio(PlaybackAudio.description(tracks)); if(rateMatcher!=null) rateMatcher.tracksChanged(tracks); }
             @Override public void onPlayerError(PlaybackException e) {
                 if(player!=current) return;
                 message.setText("Nie można odtworzyć materiału. Sprawdź internet, dostępność źródła lub kodeki urządzenia.\nKod: "+e.getErrorCodeName());
                 error.setVisibility(View.VISIBLE);
             }
         }; player.addListener(playbackListener);
+        if(rateMatcher!=null) { rateMatcher.attach(player); rateMatcher.tracksChanged(player.getCurrentTracks()); }
         recovery=new PlaybackRecovery(player,!onDemand,text -> {
             if(player!=current) return;
             message.setText(text); error.setVisibility(text.isEmpty()?View.GONE:View.VISIBLE);
@@ -396,7 +415,7 @@ public class PlayerActivity extends Activity {
     }
     @Override public void finish() {
         if(!onDemand && player!=null && getIntent().getBooleanExtra("return_preview",false)) {
-            closeRecovery(); ExoPlayer transferring=player; view.setPlayer(null); if(playbackListener!=null) transferring.removeListener(playbackListener); player=null; streamObserved=false;
+            closeRecovery(); ExoPlayer transferring=player; view.setPlayer(null); if(playbackListener!=null) transferring.removeListener(playbackListener); if(rateMatcher!=null) rateMatcher.detach(); player=null; streamObserved=false;
             String token=PlaybackHandoff.offer(this,transferring,liveChannel());
             setResult(RESULT_OK,new android.content.Intent().putExtras(getIntent().getExtras()).putExtra("url",url).putExtra("playback_handoff",token));
         }
@@ -468,6 +487,7 @@ public class PlayerActivity extends Activity {
             if(onDemand) WatchProgress.save(this,url,position,duration,completed);
             if(completed) position=0;
             if(onDemand) getPreferences(MODE_PRIVATE).edit().putLong(bookmark,position).apply();
+            if(rateMatcher!=null) rateMatcher.detach();
             closeRecovery(); view.setPlayer(null); player.release(); player=null; stopStreamObservation();
         }
         super.onStop();
@@ -477,6 +497,7 @@ public class PlayerActivity extends Activity {
         if(adjustments!=null) adjustments.dismissFeedback();
         if(player!=null) { saveWatchProgress(); closeRecovery(); view.setPlayer(null); player.release(); player=null; }
         stopStreamObservation();
+        if(rateMatcher!=null) { rateMatcher.detach(); rateMatcher.reset(); }
         if(rotation!=null) rotation.disable(); guideWorker.shutdown(); super.onDestroy();
     }
     private void stopStreamObservation() { if(streamObserved) { GuideRepository.get(this).streamStopped(liveChannel()); streamObserved=false; } }
