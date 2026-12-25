@@ -1,16 +1,16 @@
-# OKTV Player TV 2.2.3 — instalacja
+# OKTV Player TV 2.3.0 — instalacja
 
-**Chromebook:** pobierz [`OKTV-FireStick-Chromebook.zip`](https://github.com/Baniak88/tv-player-/releases/download/v2.2.3-tv/OKTV-FireStick-Chromebook.zip) i skorzystaj z [instrukcji terminala Linux](CHROMEBOOK-FIRESTICK.md). Paczka zawiera APK i instalator ADB sprawdzający adres urządzenia, sumę APK i wynik aktualizacji.
+**Chromebook:** pobierz [`OKTV-FireStick-Chromebook.zip`](https://github.com/Baniak88/tv-player-/releases/download/v2.3.0-tv/OKTV-FireStick-Chromebook.zip) i skorzystaj z [instrukcji terminala Linux](CHROMEBOOK-FIRESTICK.md). Paczka zawiera APK i instalator ADB sprawdzający adres urządzenia, sumę APK i wynik aktualizacji.
 
 ## Fire TV i Android TV / Google TV
 
-Użyj pliku [**OKTV-Player-TV-2.2.3.apk**](https://github.com/Baniak88/tv-player-/releases/download/v2.2.3-tv/OKTV-Player-TV-2.2.3.apk) z [wydania v2.2.3-tv](https://github.com/Baniak88/tv-player-/releases/tag/v2.2.3-tv) lub, na Fire TV, paczki Chromebooka. Obsługiwane są Fire OS 6+ i Android TV 7.1+, w tym pierwsza generacja Sticka 4K. APK nie działa na Vega OS / 4K Select.
+Użyj pliku [**OKTV-Player-TV-2.3.0.apk**](https://github.com/Baniak88/tv-player-/releases/download/v2.3.0-tv/OKTV-Player-TV-2.3.0.apk) z [wydania v2.3.0-tv](https://github.com/Baniak88/tv-player-/releases/tag/v2.3.0-tv) lub, na Fire TV, paczki Chromebooka. Obsługiwane są Fire OS 6+ i Android TV 7.1+, w tym pierwsza generacja Sticka 4K. APK nie działa na Vega OS / 4K Select.
 
 1. Zainstaluj na TV aplikację **Downloader** i zezwól jej w ustawieniach systemu na instalowanie nieznanych aplikacji.
 2. Wpisz w niej poniższy adres, a po pobraniu wybierz instalację. Repozytorium jest publiczne, więc logowanie do GitHuba nie jest potrzebne. Możesz też pobrać APK na innym urządzeniu i przesłać go na TV.
 
    ```text
-   https://github.com/Baniak88/tv-player-/releases/download/v2.2.3-tv/OKTV-Player-TV.apk
+   https://github.com/Baniak88/tv-player-/releases/download/v2.3.0-tv/OKTV-Player-TV.apk
    ```
 
 3. Uruchom OKTV Player i wybierz **Opcje → Źródło → Dodaj przez telefon**.
@@ -23,13 +23,13 @@ Z komputera z Android platform-tools można użyć:
 
 ```sh
 adb connect ADRES_IP_TV:5555
-adb -s ADRES_IP_TV:5555 install -r OKTV-Player-TV-2.2.3.apk
+adb -s ADRES_IP_TV:5555 install -r OKTV-Player-TV-2.3.0.apk
 ```
 
-`OKTV-Player-TV.apk` i `OKTV-Player-TV-2.2.3.apk` to ten sam plik. Suma SHA-256:
+`OKTV-Player-TV.apk` i `OKTV-Player-TV-2.3.0.apk` to ten sam plik. Suma SHA-256:
 
 ```text
-416303c434f8fcfaafb70d3e974bfe383897530bf926e93f9430add813099299
+e30e716923e602dcb94e6c800a69114067be536f9552bc2d61f9a93271496eb6
 ```
 
 Pilot: strzałki i OK wybierają pozycję. Menu lub przytrzymanie OK otwiera opcje pozycji, w tym EPG i ulubione. Wstecz wraca. Odtwarzacz pozostaje poziomy i reaguje na przyciski multimedialne. TV pobiera się jako pierwsze; duże katalogi filmów i seriali dopiero po wybraniu sekcji. Wersja TV ma osobną, szyfrowaną bibliotekę, niezależną od aplikacji telefonu.
@@ -42,7 +42,7 @@ Ten sam APK co na Fire Sticku, z osobnym instalatorem obsługującym Debugowanie
 
 Samsung Tizen nie instaluje APK. Osobna aplikacja jest w katalogu `samsung/`. Korzysta z Samsung AVPlay i pilota. Obsługuje Xtream/M3U, TV, filmy, seriale i odcinki, bukiety dostawcy, sortowanie, wyszukiwanie, ulubione oraz EPG z API konta. Docelowy rocznik to 2024; minimalna wersja pakietu to Tizen 4.0.
 
-**TV-Player-Samsung-2.3.0-unsigned.wgt jest niepodpisanym pakietem deweloperskim. Nie jest jeszcze gotowy do instalacji na TV.** Potrzebny jest profil certyfikatu Samsung z certyfikatem autora i dystrybutora dopuszczającym konkretny telewizor. W czasie przygotowania nie były dostępne certyfikaty ani DUID użytkownika. Nie należy zmieniać nazwy APK lub źródłowego ZIP na WGT.
+**[TV-Player-Samsung-2.3.0-unsigned.wgt](https://github.com/Baniak88/tv-player-/releases/download/v2.3.0-tv/TV-Player-Samsung-2.3.0-unsigned.wgt) jest niepodpisanym pakietem deweloperskim. Nie jest jeszcze gotowy do instalacji na TV.** Potrzebny jest profil certyfikatu Samsung z certyfikatem autora i dystrybutora dopuszczającym konkretny telewizor. W czasie przygotowania nie były dostępne certyfikaty ani DUID użytkownika. Nie należy zmieniać nazwy APK lub źródłowego ZIP na WGT.
 
 ### Podpisanie i instalacja z komputera
 
