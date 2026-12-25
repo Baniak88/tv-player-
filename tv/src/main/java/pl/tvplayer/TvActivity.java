@@ -469,10 +469,16 @@ public final class TvActivity extends Activity {
     }
     private boolean listMode() { return section.equals("tv") || !seriesTitle.isEmpty() || navigationStore().getString("view-"+section,"shelves").equals("list"); }
     private AbsListView contentView() { return listMode()?list:posters; }
-    /** Every bouquet restarts the live preview, so bouquets that are only passed on the way are skipped. */
+    /** Every bouquet restarts the live preview, so bouquets passed quickly on the way are skipped. */
     private int browsedGroup;
     private final Runnable browsing=() -> { if(!home && bouquets!=null && bouquets.hasFocus() && !busy && !rebinding && bouquets.getSelectedItemPosition()==browsedGroup) chooseGroup(browsedGroup,false); };
-    private void browseGroup(int position) { browsedGroup=position; ui.removeCallbacks(browsing); ui.postDelayed(browsing,section.equals("tv")?350:150); }
+    private long browsedAt;
+    private void browseGroup(int position) {
+        browsedGroup=position; ui.removeCallbacks(browsing); if(position<0 || position>groups.size() || (position==0?"":groups.get(position-1)).equals(group)) return;
+        // One press answers at once; only a quick run through the list waits until it rests.
+        long now=android.os.SystemClock.uptimeMillis(),pause=section.equals("tv")?350:150; boolean running=now-browsedAt<pause; browsedAt=now;
+        if(running) ui.postDelayed(browsing,pause); else chooseGroup(position,false);
+    }
     private void chooseGroup(int position,boolean enter) {
         ui.removeCallbacks(browsing);
         if(position<0 || position>groups.size()) return;
