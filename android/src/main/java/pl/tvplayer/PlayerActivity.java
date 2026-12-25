@@ -121,11 +121,11 @@ public class PlayerActivity extends Activity {
         LinearLayout top=new LinearLayout(this); toolbar=top; top.setGravity(Gravity.CENTER_VERTICAL); top.setPadding(dp(12),dp(24),dp(12),dp(18));
         // Soft fade instead of a hard black band, so the picture stays visible behind the controls.
         top.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xD9000000,0x80000000,0x00000000}));
-        Button back=action("‹"); back.setContentDescription("Wróć do biblioteki"); top.addView(back,new LinearLayout.LayoutParams(dp(46),dp(44))); back.setOnClickListener(v -> finish());
+        Button back=action("‹"); Ui.glyph(back,NavIcon.BACK,18,Ui.TEXT); back.setContentDescription("Wróć do biblioteki"); top.addView(back,new LinearLayout.LayoutParams(dp(46),dp(44))); back.setOnClickListener(v -> finish());
         title=new TextView(this); title.setText(getIntent().getStringExtra("name")); title.setTextColor(-1); title.setTextSize(15); title.setMaxLines(2); title.setPadding(dp(10),0,dp(6),0); top.addView(title,new LinearLayout.LayoutParams(0,-2,1));
         Button settings=action("Audio / CC"); top.addView(settings,new LinearLayout.LayoutParams(dp(92),dp(44)));
         settings.setText("Opcje"); settings.setOnClickListener(v -> showOptions());
-        full=action("↙"); full.setContentDescription("Włącz lub wyłącz pełny ekran"); top.addView(full,new LinearLayout.LayoutParams(dp(46),dp(44)));
+        full=action("↙"); Ui.glyph(full,NavIcon.SHRINK,18,Ui.TEXT); full.setContentDescription("Włącz lub wyłącz pełny ekran"); top.addView(full,new LinearLayout.LayoutParams(dp(46),dp(44)));
         full.setOnClickListener(v -> { fullscreen=!fullscreen; updateFullscreen(); });
         root.addView(top,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP));
         if(television) {
@@ -153,9 +153,9 @@ public class PlayerActivity extends Activity {
             view.setControllerHideOnTouch(true);
         }
         error=new LinearLayout(this); error.setOrientation(LinearLayout.VERTICAL); error.setGravity(Gravity.CENTER);
-        error.setBackgroundColor(0xEE141A27); error.setPadding(dp(24),dp(20),dp(24),dp(20));
-        message=new TextView(this); message.setTextColor(-1); message.setTextSize(17); error.addView(message);
-        retry=action("Spróbuj ponownie"); error.addView(retry);
+        error.setBackground(Ui.shape(this,0xFF1A262B,22,0x33FFFFFF)); error.setPadding(dp(24),dp(20),dp(24),dp(20));
+        message=new TextView(this); message.setTextColor(-1); message.setTextSize(17); message.setGravity(Gravity.CENTER); error.addView(message);
+        retry=action("Spróbuj ponownie"); Ui.televisionButton(retry,true); retry.setPadding(dp(24),0,dp(24),0); LinearLayout.LayoutParams again=new LinearLayout.LayoutParams(-2,dp(48)); again.topMargin=dp(18); error.addView(retry,again);
         retry.setOnClickListener(v -> {
             if (player == null) return;
             error.setVisibility(View.GONE);
@@ -169,7 +169,7 @@ public class PlayerActivity extends Activity {
         });
         androidRestart=action("Odtwórz od początku"); androidRestart.setVisibility(View.GONE); error.addView(androidRestart);
         androidRestart.setOnClickListener(v -> { if(player!=null) { position=0; WatchProgress.restart(this,url); player.seekTo(0); error.setVisibility(View.GONE); if(recovery!=null) recovery.retryNow(); else { player.prepare(); player.play(); } } });
-        error.setVisibility(View.GONE); root.addView(error,new FrameLayout.LayoutParams(-1,-2,Gravity.CENTER));
+        error.setVisibility(View.GONE); root.addView(error,new FrameLayout.LayoutParams(Math.min(dp(520),Math.min(getResources().getDisplayMetrics().widthPixels,getResources().getDisplayMetrics().heightPixels)-dp(32)),-2,Gravity.CENTER));
         rotation=new OrientationEventListener(this,android.hardware.SensorManager.SENSOR_DELAY_NORMAL) {
             @Override public void onOrientationChanged(int angle) {
                 if(television || !resumed || !fullscreen || enteringPip || isInPictureInPictureMode()) return;
@@ -243,7 +243,7 @@ public class PlayerActivity extends Activity {
         getWindow().getDecorView().setSystemUiVisibility(flags);
         FrameLayout.LayoutParams size=(FrameLayout.LayoutParams)view.getLayoutParams();
         size.height=fullscreen?-1:dp(240); size.gravity=Gravity.CENTER; view.setLayoutParams(size);
-        full.setText(fullscreen?"↙":"⤢");
+        full.setText(fullscreen?"↙":"⤢"); Ui.glyph(full,fullscreen?NavIcon.SHRINK:NavIcon.FULL,18,Ui.TEXT);
     }
     private void revealLiveControls() {
         if(liveInfo!=null) { showLiveInfo(); return; }
@@ -371,7 +371,7 @@ public class PlayerActivity extends Activity {
                 else {
                     row=new LinearLayout(PlayerActivity.this); row.setGravity(Gravity.CENTER_VERTICAL); row.setPadding(dp(television?18:20),dp(television?6:10),dp(television?18:20),dp(television?6:10)); row.setMinimumHeight(dp(television?52:60));
                     TextView icon=new TextView(PlayerActivity.this); icon.setGravity(Gravity.CENTER); icon.setTextSize(television?14:16); icon.setTextColor(television?Ui.TV_GOLD:Ui.ACCENT); icon.setTypeface(null,android.graphics.Typeface.BOLD);
-                    icon.setBackground(Ui.shape(PlayerActivity.this,television?0x1AFFFFFF:0x26FF3D5E,20,0)); row.addView(icon,new LinearLayout.LayoutParams(dp(television?34:40),dp(television?34:40)));
+                    icon.setBackground(Ui.shape(PlayerActivity.this,television?0x1AFFFFFF:0x26FFC21A,20,0)); row.addView(icon,new LinearLayout.LayoutParams(dp(television?34:40),dp(television?34:40)));
                     LinearLayout copy=new LinearLayout(PlayerActivity.this); copy.setOrientation(LinearLayout.VERTICAL); copy.setPadding(dp(16),0,0,0);
                     TextView label=new TextView(PlayerActivity.this); label.setTextSize(television?15:16); label.setTextColor(Ui.TEXT); copy.addView(label);
                     TextView hint=new TextView(PlayerActivity.this); hint.setTextSize(12); hint.setTextColor(Ui.MUTED); hint.setSingleLine(true); copy.addView(hint);

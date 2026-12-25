@@ -43,7 +43,7 @@ public final class MovieActivity extends Activity {
         source=new Channel(getIntent().getStringExtra("name"),url,getIntent().getStringExtra("group"),"","movie").withLogo(getIntent().getStringExtra("logo")); details=MovieDetails.fallback(source); loading=MovieDetails.endpoint(source)!=null;
         if(state!=null) restoredScroll=state.getInt("scroll");
         scroll=new ScrollView(this); scroll.setBackgroundColor(Ui.BG); scroll.setFillViewport(true); scroll.setClipToPadding(false);
-        
+
         content=column(); scroll.addView(content,new ScrollView.LayoutParams(-1,-2));
         FrameLayout page=new FrameLayout(this); page.setBackgroundColor(Ui.BG); page.setOnApplyWindowInsetsListener((v,insets) -> { v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom()); return insets.consumeSystemWindowInsets(); }); scroll.setPadding(0,0,0,dp(20)); page.addView(scroll,new FrameLayout.LayoutParams(-1,-1)); androidDetailBar=Ui.detailBar(this,"Filmy",this::finish); page.addView(androidDetailBar,new FrameLayout.LayoutParams(-1,dp(52),Gravity.TOP)); /* on TV the remote's Back key is enough and the bar covered the title */ AndroidLayout.insets(page); setContentView(page); Ui.localize(page); if(television) DisplaySettings.pad(findViewById(android.R.id.content),0,0,0,0); render(); load();
     }
@@ -64,17 +64,17 @@ public final class MovieActivity extends Activity {
         int width=getResources().getDisplayMetrics().widthPixels,heroHeight=Math.min(dp(300),Math.max(dp(180),width*9/16));
         FrameLayout hero=new FrameLayout(this); hero.setBackgroundColor(Ui.SURFACE);
         ImageView artwork=new ImageView(this); artwork.setScaleType(details.backdrop().isEmpty()?ImageView.ScaleType.FIT_CENTER:ImageView.ScaleType.CENTER_CROP); hero.addView(artwork,new FrameLayout.LayoutParams(-1,-1)); ImageLoader.get(this).load(details.backdrop().isEmpty()?details.cover():details.backdrop(),artwork,width,heroHeight);
-        View shade=new View(this); shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0x440E0F11,0x110E0F11,Ui.BG})); hero.addView(shade,new FrameLayout.LayoutParams(-1,-1));
+        View shade=new View(this); shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0x660A0E10,0x110A0E10,Ui.BG})); hero.addView(shade,new FrameLayout.LayoutParams(-1,-1));
         Button back=Ui.button(this,"‹"); back.setVisibility(View.GONE); back.setTextSize(30); back.setTextColor(Ui.TEXT); back.setContentDescription("Wróć do filmów"); back.setOnClickListener(v -> finish()); FrameLayout.LayoutParams backSize=new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.TOP|Gravity.LEFT); backSize.leftMargin=dp(12); backSize.topMargin=dp(10); hero.addView(back,backSize);
         TextView brand=text(Ui.BRAND,12,Ui.ACCENT); brand.setVisibility(View.GONE); brand.setTypeface(null,Typeface.BOLD); FrameLayout.LayoutParams brandSize=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.RIGHT); brandSize.topMargin=dp(26); brandSize.rightMargin=dp(20); hero.addView(brand,brandSize); if(!details.cover().isEmpty() || !details.backdrop().isEmpty()) content.addView(hero,new LinearLayout.LayoutParams(-1,heroHeight));
         LinearLayout copy=column(); copy.setPadding(dp(20),dp(4),dp(20),dp(24)); content.addView(copy,new LinearLayout.LayoutParams(-1,-2));
-        TextView title=text(details.title(),28,Ui.TEXT); title.setTypeface(null,Typeface.BOLD); copy.addView(title);
+        TextView title=text(details.title(),30,Ui.TEXT); title.setTypeface(null,Typeface.BOLD); copy.addView(title);
         List<String> meta=new ArrayList<>(); if(!details.year().isEmpty()) meta.add(details.year()); if(details.durationSeconds()>0) meta.add(duration(details.durationSeconds())); if(!details.rating().isEmpty() && !details.rating().equals("0")) meta.add("★ "+rating(details.rating()));
         if(!meta.isEmpty()) { TextView line=text(TextUtils.join("   ·   ",meta),14,Ui.MUTED); line.setPadding(0,dp(10),0,0); copy.addView(line); }
         progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal); progress.setMax(1000); progress.setProgressTintList(ColorStateList.valueOf(Ui.TEXT)); LinearLayout.LayoutParams progressSize=new LinearLayout.LayoutParams(-1,dp(4)); progressSize.topMargin=dp(16); copy.addView(progress,progressSize);
         progressText=text("",13,Ui.MUTED); progressText.setPadding(0,dp(7),0,0); copy.addView(progressText);
         play=Ui.button(this,"▶  Odtwórz"); Ui.televisionButton(play,true); play.setTextSize(16); play.setOnClickListener(v -> playback(false)); LinearLayout.LayoutParams playSize=new LinearLayout.LayoutParams(-1,dp(52)); playSize.topMargin=dp(18); copy.addView(play,playSize);
-        LinearLayout actions=new LinearLayout(this); actions.setPadding(0,dp(8),0,0); star=Ui.button(this,"+  Moja lista"); Ui.secondary(star); star.setOnClickListener(v -> favorite()); actions.addView(star,new LinearLayout.LayoutParams(0,dp(48),1)); restart=Ui.button(this,"Od początku"); Ui.secondary(restart); restart.setOnClickListener(v -> playback(true)); LinearLayout.LayoutParams restartSize=new LinearLayout.LayoutParams(0,dp(48),1); restartSize.leftMargin=dp(10); actions.addView(restart,restartSize); copy.addView(actions);
+        LinearLayout actions=new LinearLayout(this); actions.setPadding(0,dp(8),0,0); star=Ui.button(this,"+  Moja lista"); Ui.televisionButton(star,false); star.setOnClickListener(v -> favorite()); actions.addView(star,new LinearLayout.LayoutParams(0,dp(48),1)); restart=Ui.button(this,"Od początku"); Ui.televisionButton(restart,false); restart.setOnClickListener(v -> playback(true)); LinearLayout.LayoutParams restartSize=new LinearLayout.LayoutParams(0,dp(48),1); restartSize.leftMargin=dp(10); actions.addView(restart,restartSize); copy.addView(actions);
         if(loading) { LinearLayout status=new LinearLayout(this); status.setGravity(Gravity.CENTER_VERTICAL); status.setPadding(0,dp(18),0,0); ProgressBar spinner=new ProgressBar(this); status.addView(spinner,new LinearLayout.LayoutParams(dp(22),dp(22))); TextView label=text("Pobieranie opisu…",14,Ui.MUTED); label.setPadding(dp(10),0,0,0); status.addView(label); copy.addView(status); }
         TextView synopsis=text(details.overview().isEmpty()?(loading?"":failed?"Nie udało się pobrać opisu. Film możesz odtworzyć bez tych danych.":"Opis nie został udostępniony przez dostawcę."):details.overview(),16,Ui.TEXT); synopsis.setLineSpacing(dp(4),1); synopsis.setPadding(0,dp(20),0,0); copy.addView(synopsis);
         if(failed) { Button retry=Ui.button(this,"Ponów pobieranie opisu"); retry.setTextColor(Ui.TEXT); retry.setOnClickListener(v -> { loading=true; failed=false; render(); load(); }); LinearLayout.LayoutParams size=new LinearLayout.LayoutParams(-2,dp(48)); size.topMargin=dp(10); copy.addView(retry,size); }
@@ -85,23 +85,23 @@ public final class MovieActivity extends Activity {
         Button button=Ui.button(this,label); button.setTextSize(15); button.setMinHeight(dp(42)); button.setMinimumHeight(dp(42)); button.setPadding(dp(18),0,dp(18),0); Ui.televisionButton(button,primary); return button;
     }
     private void renderTelevision() {
-        View previous=getCurrentFocus(); Object focused=previous==null?null:previous.getTag();
+        scroll.setPadding(0,0,0,0); View previous=getCurrentFocus(); Object focused=previous==null?null:previous.getTag();
         int y=Math.max(restoredScroll,scroll.getScrollY()); restoredScroll=0; content.removeAllViews();
         // Symmetric details page: dimmed backdrop, poster on the left, and one readable column with title, facts, synopsis, people and actions.
-        int width=getResources().getDisplayMetrics().widthPixels,heroHeight=getResources().getDisplayMetrics().heightPixels-dp(20),side=dp(48),posterWidth=Math.min(dp(250),width/4);
+        int width=getResources().getDisplayMetrics().widthPixels,heroHeight=scroll.getHeight()>0?scroll.getHeight():getResources().getDisplayMetrics().heightPixels,side=dp(48),posterWidth=Math.min(dp(250),width/4);
         // The page grows with long synopses instead of pushing the title off screen; it is never shorter than the screen.
         FrameLayout hero=new FrameLayout(this); televisionHero=hero; hero.setBackgroundColor(Ui.BG); hero.setMinimumHeight(heroHeight); content.addView(hero,new LinearLayout.LayoutParams(-1,-2));
         ImageView artwork=new ImageView(this); artwork.setScaleType(ImageView.ScaleType.CENTER_CROP); artwork.setAlpha(details.backdrop().isEmpty()?.18f:.35f); hero.addView(artwork,new FrameLayout.LayoutParams(-1,-1));
         ImageLoader.get(this).load(details.backdrop().isEmpty()?details.cover():details.backdrop(),artwork,width,heroHeight);
-        View shade=new View(this); shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{0xF20B0C0F,0xCC0B0C0F,0x990B0C0F})); hero.addView(shade,new FrameLayout.LayoutParams(-1,-1));
+        View shade=new View(this); shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{0xF20A0E10,0xCC0A0E10,0x8C0A0E10})); hero.addView(shade,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout layout=new LinearLayout(this); layout.setGravity(Gravity.CENTER_VERTICAL); layout.setPadding(side,dp(40),side,dp(40)); hero.addView(layout,new FrameLayout.LayoutParams(-1,-2,Gravity.CENTER_VERTICAL));
-        FrameLayout poster=new FrameLayout(this); poster.setBackground(Ui.shape(this,Ui.TV_CARD,12,Ui.TV_LINE)); poster.setClipToOutline(true);
+        FrameLayout poster=new FrameLayout(this); poster.setBackground(Ui.shape(this,Ui.TV_CARD,18,0x33FFFFFF)); poster.setClipToOutline(true);
         TextView posterName=text(details.title(),16,Ui.MUTED); posterName.setGravity(Gravity.CENTER); posterName.setPadding(dp(12),dp(12),dp(12),dp(12)); poster.addView(posterName,new FrameLayout.LayoutParams(-1,-1));
         ImageView cover=new ImageView(this); cover.setScaleType(ImageView.ScaleType.CENTER_CROP); poster.addView(cover,new FrameLayout.LayoutParams(-1,-1));
         String coverUrl=!details.cover().isEmpty()?details.cover():source.logo(); ImageLoader.get(this).load(coverUrl,cover,posterWidth,posterWidth*3/2);
         layout.addView(poster,new LinearLayout.LayoutParams(posterWidth,posterWidth*3/2));
         LinearLayout copy=column(); televisionCopy=copy; televisionCopyWidth=width-side*2-posterWidth-dp(40); copy.setPadding(dp(40),0,0,0); layout.addView(copy,new LinearLayout.LayoutParams(0,-2,1));
-        TextView title=text(details.title(),28,Ui.TEXT); title.setTypeface(null,Typeface.BOLD); title.setMaxLines(2); title.setEllipsize(TextUtils.TruncateAt.END); copy.addView(title);
+        TextView title=text(details.title(),30,Ui.TEXT); title.setTypeface(null,Typeface.BOLD); title.setMaxLines(2); title.setEllipsize(TextUtils.TruncateAt.END); copy.addView(title);
         long length=filmLength(); List<String> meta=new ArrayList<>(); if(!details.year().isEmpty()) meta.add(details.year()); if(length>0) meta.add(duration(length)); if(!details.rating().isEmpty() && !details.rating().equals("0")) meta.add("★ "+rating(details.rating()));
         TextView metadata=text(TextUtils.join("   ·   ",meta),17,Ui.TV_GOLD); metadata.setPadding(0,dp(10),0,0); copy.addView(metadata);
         if(!details.genre().isEmpty()) { TextView genre=text(details.genre(),15,Ui.MUTED); genre.setPadding(0,dp(6),0,0); copy.addView(genre); }

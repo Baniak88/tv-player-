@@ -13,7 +13,7 @@ final class Translations {
     static {
         put("Główna", "Home", "TV", "TV", "Filmy", "Movies", "Seriale", "Series", "Szukaj", "Search", "Opcje", "Options",
             "Telewizja na żywo", "Live TV", "Kanały i program TV", "Channels and TV guide", "Kategorie i Moja lista", "Categories and My list",
-            "Sezony i odcinki", "Seasons and episodes", "Filmy z Twojej biblioteki", "Movies in your library", "Twoje seriale", "Your series",
+            "Sezony i odcinki", "Seasons and episodes", "Filmy z Twojej biblioteki", "Movies in your library", "Twoje seriale", "Your series", "Serial", "Series", "Dotknij ponownie: pełny ekran", "Tap again for full screen", "Dodaj swoje źródło", "Add your source", "Opcje → Źródło → Dodaj przez telefon", "Options → Source → Add from phone", "Tytuł lub kanał", "Title or channel",
             "Z TWOJEJ BIBLIOTEKI", "FROM YOUR LIBRARY", "Wybierz coś na dziś", "Pick something for tonight", "Filmy i seriale od Twojego dostawcy", "Movies and series from your provider",
             "Cała oferta", "All channels", "Wszystkie", "All", "★ Moja lista", "★ My list", "Wszystkie odcinki", "All episodes",
             "Konto", "Account", "Źródło", "Source", "Odśwież źródło", "Refresh source", "Ustawienia", "Settings", "O aplikacji", "About", "Wyjście", "Exit",
@@ -23,7 +23,7 @@ final class Translations {
             "Marginesy ekranu", "Screen margins", "Wielkość tekstu", "Text size", "Kolory", "Colours", "Język", "Language",
             "Brak dodatkowego marginesu", "No extra margin", "Mały margines (2,5%)", "Small margin (2.5%)", "Duży margines (5%)", "Large margin (5%)",
             "Mały tekst", "Small text", "Standardowy tekst", "Standard text", "Duży tekst", "Large text", "Bardzo duży tekst", "Extra large text",
-            "Granat i żółty (domyślny)", "Navy and yellow (default)", "Morski i bursztyn", "Teal and amber", "Niebieski", "Blue", "Zielony", "Green", "Fioletowy", "Purple", "Czerwony", "Red", "Grafitowy", "Graphite",
+            "Stalowy i żółty (domyślny)", "Steel and yellow (default)", "Morski i bursztyn", "Teal and amber", "Niebieski", "Blue", "Zielony", "Green", "Fioletowy", "Purple", "Czerwony", "Red", "Grafitowy", "Graphite",
             "Dodaj źródło", "Add source", "Dodaj przez telefon · ta sama sieć Wi-Fi", "Add with phone · same Wi-Fi", "Konto Xtream Codes · wpisz pilotem", "Xtream Codes account · type with remote",
             "Adres listy M3U · wpisz pilotem", "M3U list address · type with remote", "Konto i biblioteka", "Account and library", "Zmień źródło", "Change source",
             "Nawigacja", "Navigation", "Wróć do przeglądania", "Back to browsing", "Zamknąć TV Player?", "Close TV Player?", "Zostań", "Stay",

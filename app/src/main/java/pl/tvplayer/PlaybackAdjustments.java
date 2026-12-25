@@ -29,7 +29,7 @@ final class PlaybackAdjustments {
         // Gesture feedback: label with percentage and a coloured level bar.
         feedback=new LinearLayout(activity); feedback.setOrientation(LinearLayout.VERTICAL); feedback.setGravity(Gravity.CENTER);
         feedback.setPadding(dp(22),dp(14),dp(22),dp(16)); feedback.setElevation(dp(8)); feedback.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        feedback.setBackground(Ui.shape(activity,0xE6141A27,20,0x40FFFFFF));
+        feedback.setBackground(Ui.shape(activity,0xE6162126,20,0x40FFFFFF));
         feedbackLabel=new TextView(activity); feedbackLabel.setTextColor(Ui.TEXT); feedbackLabel.setTextSize(17); feedbackLabel.setTypeface(null,android.graphics.Typeface.BOLD); feedbackLabel.setGravity(Gravity.CENTER);
         feedback.addView(feedbackLabel);
         feedbackLevel=new ProgressBar(activity,null,android.R.attr.progressBarStyleHorizontal); feedbackLevel.setMax(100);

@@ -49,18 +49,18 @@ final class LivePreview {
     LivePreview(Activity activity,boolean wide,Bundle state,Consumer<Channel> fullscreen,Runnable selectionChanged,boolean television) {
         this.activity=activity; this.television=television; activity.setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC); this.fullscreen=fullscreen; this.selectionChanged=selectionChanged;
         remembered=state==null?"":state.getString("preview_url","");
-        panel=new LinearLayout(activity); panel.setOrientation(LinearLayout.VERTICAL); panel.setBackground(Ui.shape(activity,television?0xFF10141A:Ui.SURFACE,14,television?0:Ui.BORDER)); panel.setClipToOutline(true);
-        FrameLayout picture=new FrameLayout(activity); picture.setBackground(Ui.shape(activity,0xFF000000,10,television?0x33FFFFFF:0)); picture.setClipToOutline(true);
+        panel=new LinearLayout(activity); panel.setOrientation(LinearLayout.VERTICAL); panel.setBackground(television?Ui.shape(activity,0xFF000000,18,0x33FFFFFF):Look.glass(activity,18)); panel.setClipToOutline(true);
+        FrameLayout picture=new FrameLayout(activity); picture.setBackground(Ui.shape(activity,0xFF000000,18,0)); picture.setClipToOutline(true);
         video=new PlayerView(activity); video.setUseController(false); video.setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING); video.setKeepContentOnPlayerReset(false);
         picture.addView(video,new FrameLayout.LayoutParams(-1,-1));
         notice=Ui.text(activity,"",13,Ui.TEXT); notice.setGravity(Gravity.CENTER); notice.setPadding(dp(16),dp(10),dp(16),dp(10)); notice.setBackgroundColor(0xB3000000); notice.setVisibility(View.GONE);
-        FrameLayout.LayoutParams noticeAt=new FrameLayout.LayoutParams(-1,-2,Gravity.CENTER); noticeAt.topMargin=dp(96); picture.addView(notice,noticeAt); // below the player's own buffering spinner, not on top of it
+        FrameLayout.LayoutParams noticeAt=new FrameLayout.LayoutParams(-1,-2,Gravity.CENTER); noticeAt.topMargin=dp(96); if(television) { noticeAt.gravity=Gravity.TOP; noticeAt.topMargin=0; } picture.addView(notice,noticeAt); // below the player's own buffering spinner, not on top of it
         LinearLayout info=null;
         if(television) {
             // Reference layout: the live picture fills the whole card; programme details sit on a dark fade at the bottom.
             video.setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM); picture.setBackgroundColor(0xFF000000);
             FrameLayout stage=new FrameLayout(activity); stage.addView(picture,new FrameLayout.LayoutParams(-1,-1));
-            View fade=new View(activity); fade.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0x00000000,0x99000000,0xF20B0E13})); FrameLayout.LayoutParams fadeSize=new FrameLayout.LayoutParams(-1,-1); stage.addView(fade,fadeSize);
+            View fade=new View(activity); fade.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0x00000000,0x99000000,0xF20A0E10})); FrameLayout.LayoutParams fadeSize=new FrameLayout.LayoutParams(-1,-1); stage.addView(fade,fadeSize);
             info=new LinearLayout(activity); info.setOrientation(LinearLayout.VERTICAL); info.setPadding(dp(16),dp(12),dp(16),dp(6)); stage.addView(info,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
             panel.addView(stage,new LinearLayout.LayoutParams(-1,0,1));
         }
@@ -70,7 +70,7 @@ final class LivePreview {
             // Receiver-skin layout: channel in amber with a LIVE chip, programme title, times, remaining time, progress and synopsis.
             LinearLayout head=new LinearLayout(activity); head.setGravity(Gravity.CENTER_VERTICAL); head.setPadding(0,0,0,dp(4));
             channelLabel=Ui.text(activity,"",17,Ui.TV_GOLD); channelLabel.setSingleLine(true); channelLabel.setEllipsize(TextUtils.TruncateAt.END); head.addView(channelLabel,new LinearLayout.LayoutParams(0,-2,1));
-            TextView live=Ui.text(activity,"●  NA ŻYWO",12,Ui.TEXT); live.setTypeface(null,android.graphics.Typeface.BOLD); live.setPadding(dp(10),dp(4),dp(10),dp(4)); live.setBackground(Ui.shape(activity,0xFF0E1013,12,0x33FFFFFF));
+            TextView live=Ui.text(activity,"●  NA ŻYWO",12,Ui.TEXT); live.setTypeface(null,android.graphics.Typeface.BOLD); live.setPadding(dp(10),dp(4),dp(10),dp(4)); live.setBackground(Ui.shape(activity,0x99070B0D,14,0x33FFFFFF));
             android.text.SpannableString dot=new android.text.SpannableString("●  NA ŻYWO"); dot.setSpan(new android.text.style.ForegroundColorSpan(0xFFFF5A5A),0,1,0); live.setText(dot); head.addView(live);
             info.addView(head,new LinearLayout.LayoutParams(-1,-2));
             programTitle=Ui.text(activity,"",20,Ui.TEXT); programTitle.setTypeface(null,android.graphics.Typeface.BOLD); programTitle.setSingleLine(true); programTitle.setEllipsize(TextUtils.TruncateAt.END); programTitle.setPadding(0,dp(2),0,0); info.addView(programTitle,new LinearLayout.LayoutParams(-1,-2));
@@ -83,24 +83,26 @@ final class LivePreview {
             LinearLayout.LayoutParams bar=new LinearLayout.LayoutParams(-1,dp(4)); bar.topMargin=dp(6); info.addView(progress,bar);
         }
         LinearLayout controls=new LinearLayout(activity); controls.setGravity(Gravity.CENTER_VERTICAL); controls.setPadding(dp(4),0,dp(4),0);
-        pause=Ui.button(activity,"Ⅱ"); pause.setId(View.generateViewId()); pause.setContentDescription("Wstrzymaj podgląd"); pause.setTextSize(18); Ui.ghost(pause,Ui.TEXT); controls.addView(pause,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        pause=Ui.button(activity,"Ⅱ"); pause.setId(View.generateViewId()); pause.setContentDescription("Wstrzymaj podgląd"); Ui.ghost(pause,Ui.TEXT); Ui.glyph(pause,NavIcon.PAUSE,18,Ui.TEXT); controls.addView(pause,new LinearLayout.LayoutParams(dp(48),dp(48)));
         pause.setOnClickListener(v -> { if(player==null) { start(); return; } if(player.getPlayerError()!=null) { recovery.retryNow(); } else if(player.getPlayWhenReady()) player.pause(); else player.play(); });
         title=Ui.text(activity,"Podgląd",television?16:14,Ui.TEXT); title.setMaxLines(television?2:1); title.setEllipsize(TextUtils.TruncateAt.END); title.setTypeface(null,android.graphics.Typeface.BOLD); controls.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-        Button internet=Ui.button(activity,television?"Bufor":"⚙"); internet.setTextSize(television?12:16); internet.setContentDescription("Ustawienia słabszego internetu"); Ui.ghost(internet,Ui.MUTED); controls.addView(internet,new LinearLayout.LayoutParams(dp(television?60:48),dp(48)));
+        Button internet=Ui.button(activity,television?"Bufor":"⚙"); internet.setTextSize(television?12:16); internet.setContentDescription("Ustawienia słabszego internetu"); Ui.ghost(internet,Ui.MUTED); if(!television) Ui.glyph(internet,NavIcon.OPTIONS,20,Ui.TEXT); controls.addView(internet,new LinearLayout.LayoutParams(dp(television?60:48),dp(48)));
         internet.setOnClickListener(v -> PlaybackSettings.choose(activity,() -> { release(); start(); selectionChanged.run(); }));
-        full=Ui.button(activity,television?"Ekran":"⤢"); full.setTextSize(television?13:23); full.setContentDescription("Otwórz podgląd na pełnym ekranie"); Ui.ghost(full,Ui.TEXT); controls.addView(full,new LinearLayout.LayoutParams(dp(television?80:48),dp(48)));
+        full=Ui.button(activity,television?"Ekran":"⤢"); full.setTextSize(television?13:23); full.setContentDescription("Otwórz podgląd na pełnym ekranie"); Ui.ghost(full,Ui.TEXT); if(!television) Ui.glyph(full,NavIcon.FULL,18,Ui.TEXT); controls.addView(full,new LinearLayout.LayoutParams(dp(television?80:48),dp(48)));
         full.setOnClickListener(v -> { if(channel!=null) fullscreen.accept(channel); });
         if(info!=null) info.addView(controls,new LinearLayout.LayoutParams(-1,dp(28))); else panel.addView(controls,new LinearLayout.LayoutParams(-1,dp(48)));
         if(television) {
             // On TV OK opens full screen and the buffer setting lives in the player options, so the card keeps only a key hint.
             pause.setVisibility(View.GONE); internet.setVisibility(View.GONE); full.setVisibility(View.GONE);
-            title.setTextSize(13); title.setTypeface(null,android.graphics.Typeface.NORMAL); title.setTextColor(Ui.MUTED); title.setPadding(0,0,0,0);
+            title.setTextSize(13); title.setTypeface(null,android.graphics.Typeface.NORMAL); title.setTextColor(Ui.MUTED); title.setPadding(0,0,0,0); controls.setPadding(0,0,0,0);
         }
         schedule=Ui.text(activity,"",television?14:12,Ui.MUTED); schedule.setMaxLines(television?4:wide?2:1); schedule.setEllipsize(TextUtils.TruncateAt.END); schedule.setPadding(dp(12),0,dp(12),dp(8));
         schedule.setContentDescription("Aktualny program podglądu"); schedule.setMinHeight(dp(24)); if(!television) panel.addView(schedule,new LinearLayout.LayoutParams(-1,-2));
         schedule.setOnClickListener(v -> { if(channel!=null) GuideDialog.open(activity,channel,Runnable::run,c -> { if(c.kind().equals("tv")) select(c); else fullscreen.accept(c); }); });
         panel.setVisibility(View.GONE);
     }
+    /** Remote-control keys mean nothing on a tablet or phone. */
+    private String hint() { return activity.getResources().getConfiguration().touchscreen==android.content.res.Configuration.TOUCHSCREEN_NOTOUCH?"OK pełny ekran · Menu opcje":"Dotknij ponownie: pełny ekran"; }
     private int dp(int n) { return Ui.dp(activity,n); }
     private TextView channelLabel;
     /** Preview card width on TV: about 40% of the screen, as in the receiver skin. */
@@ -128,7 +130,7 @@ final class LivePreview {
         if(!playable(selected)) return;
         boolean same=channel!=null && channel.url().equals(selected.url());
         if(!same) { release(); guide=null; }
-        channel=selected; remembered=selected.url(); title.setText(television?"OK pełny ekran · Menu opcje":"Na żywo · "+selected.name()); if(channelLabel!=null) channelLabel.setText(selected.name()); full.setEnabled(true); pause.setEnabled(true);
+        channel=selected; remembered=selected.url(); title.setText(television?hint():"Na żywo · "+selected.name()); if(channelLabel!=null) channelLabel.setText(selected.name()); full.setEnabled(true); pause.setEnabled(true);
         if(active && visible) { if(user && player!=null && player.getPlayerError()!=null && same) { recovery.retryNow(); } else start(); }
         rememberSelection();
         updateGuide(); if(active && visible) { ui.removeCallbacks(guideTick); ui.postDelayed(guideTick,1000); } if(user) selectionChanged.run();
@@ -172,7 +174,7 @@ final class LivePreview {
         player.setMediaItem(item.build()); player.prepare(); player.play();
     }
     private void attach() { listener=events; player.addListener(listener); video.setPlayer(player); recovery=new PlaybackRecovery(player,true,text -> { notice.setText(text); notice.setVisibility(text.isEmpty()?View.GONE:View.VISIBLE); }); updatePause(); }
-    private void updatePause() { boolean playing=player!=null && player.getPlayWhenReady(); pause.setText(playing?"Ⅱ":"▶"); pause.setContentDescription(playing?"Wstrzymaj podgląd":"Wznów podgląd"); }
+    private void updatePause() { boolean playing=player!=null && player.getPlayWhenReady(); pause.setText(playing?"Ⅱ":"▶"); Ui.glyph(pause,playing?NavIcon.PAUSE:NavIcon.PLAY,18,Ui.TEXT); pause.setContentDescription(playing?"Wstrzymaj podgląd":"Wznów podgląd"); }
     String handoff() {
         if(player==null || channel==null) return null;
         closeRecovery(); ExoPlayer transferring=player; video.setPlayer(null); if(listener!=null) transferring.removeListener(listener); player=null; observing=false; listener=null;
@@ -182,7 +184,7 @@ final class LivePreview {
         PlaybackHandoff.Transfer transfer=PlaybackHandoff.take(token,returned.url());
         if(transfer==null) { select(returned); return; }
         release(); activity.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); channel=returned; remembered=returned.url(); guide=null; player=transfer.player(); observing=true; weak=PlaybackSettings.weakInternet(activity);
-        title.setText(television?"OK pełny ekran · Menu opcje":"Na żywo · "+returned.name()); if(channelLabel!=null) channelLabel.setText(returned.name()); rememberSelection(); attach(); updateGuide(); selectionChanged.run();
+        title.setText(television?hint():"Na żywo · "+returned.name()); if(channelLabel!=null) channelLabel.setText(returned.name()); rememberSelection(); attach(); updateGuide(); selectionChanged.run();
     }
     private void release() {
         closeRecovery();

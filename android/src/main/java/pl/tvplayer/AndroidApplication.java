@@ -51,8 +51,8 @@ public final class AndroidApplication extends Application {
         FrameLayout overlay=new FrameLayout(activity);
         overlay.setTag("android-live-overlay");
         stage.addView(overlay,new FrameLayout.LayoutParams(-1,-1));
-        LinearLayout controls=new LinearLayout(activity); controls.setTag("android-live-controls"); controls.setPadding(Ui.dp(activity,4),0,Ui.dp(activity,4),0);
-        controls.setBackground(Ui.shape(activity,0xB3101620,12,0));
+        LinearLayout controls=new LinearLayout(activity); controls.setTag("android-live-controls"); controls.setBaselineAligned(false); controls.setGravity(Gravity.CENTER_VERTICAL); controls.setPadding(Ui.dp(activity,4),0,Ui.dp(activity,4),0);
+        controls.setBackground(Ui.shape(activity,0xCC121B1F,26,0x33FFFFFF));
         String[] labels={"‹","EPG","⚙","i"};
         String[] descriptions={"Wróć do listy kanałów","Program TV","Opcje odtwarzania","Informacja o kanale"};
         int[] keys={KeyEvent.KEYCODE_BACK,KeyEvent.KEYCODE_GUIDE,KeyEvent.KEYCODE_MENU,KeyEvent.KEYCODE_INFO};
@@ -64,7 +64,7 @@ public final class AndroidApplication extends Application {
             overlay.postDelayed(hide,5000);
         };
         for(int i=0;i<labels.length;i++) {
-            final int index=i; Button button=Ui.button(activity,labels[i]); button.setTextSize(i==3?13:20); button.setPadding(0,0,0,0); button.setContentDescription(descriptions[i]); Ui.ghost(button,Ui.TEXT);
+            final int index=i; Button button=Ui.button(activity,labels[i]); button.setTextSize(i==3?13:20); button.setPadding(0,0,0,0); button.setContentDescription(descriptions[i]); Ui.ghost(button,Ui.TEXT); if(i==1) button.setTextSize(14); else Ui.glyph(button,i==0?NavIcon.BACK:i==2?NavIcon.OPTIONS:NavIcon.INFO,20,Ui.TEXT);
             button.setFocusableInTouchMode(false);
             button.setOnClickListener(view -> { show.run(); if(index==0) activity.finish(); else key(activity,keys[index]); });
             controls.addView(button,new LinearLayout.LayoutParams(Ui.dp(activity,48),Ui.dp(activity,48)));
@@ -86,8 +86,8 @@ public final class AndroidApplication extends Application {
         }
     }
     private static void arrow(Activity activity,FrameLayout stage,Runnable show,String label,String description,String tag,int code,int edge) {
-        Button button=Ui.button(activity,label); button.setTag(tag); button.setContentDescription(description); button.setTextSize(22); button.setTextColor(Ui.TV_GOLD); button.setPadding(0,0,0,0); button.setFocusableInTouchMode(false);
-        button.setBackground(Ui.touch(activity,0xB3101620,28,0x55FFFFFF)); button.setOnClickListener(view -> { show.run(); key(activity,code); });
-        FrameLayout.LayoutParams size=new FrameLayout.LayoutParams(Ui.dp(activity,52),Ui.dp(activity,56),edge|Gravity.CENTER_VERTICAL); size.leftMargin=Ui.dp(activity,8); size.rightMargin=Ui.dp(activity,8); stage.addView(button,size);
+        Button button=Ui.button(activity,label); button.setTag(tag); button.setContentDescription(description);  Ui.glyph(button,edge==Gravity.START?NavIcon.BACK:NavIcon.FORWARD,22,Ui.TEXT); button.setPadding(0,0,0,0); button.setFocusableInTouchMode(false);
+        button.setBackground(Ui.touch(activity,0xCC121B1F,28,0x33FFFFFF)); button.setOnClickListener(view -> { show.run(); key(activity,code); });
+        FrameLayout.LayoutParams size=new FrameLayout.LayoutParams(Ui.dp(activity,56),Ui.dp(activity,56),edge|Gravity.CENTER_VERTICAL); size.leftMargin=Ui.dp(activity,8); size.rightMargin=Ui.dp(activity,8); stage.addView(button,size);
     }
 }

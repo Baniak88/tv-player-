@@ -33,12 +33,12 @@ final class TvPhoneSetup {
             int pixels=256; BitMatrix matrix=new MultiFormatWriter().encode(server.url(),BarcodeFormat.QR_CODE,pixels,pixels);
             int[] colors=new int[pixels*pixels]; for(int y=0;y<pixels;y++) for(int x=0;x<pixels;x++) colors[y*pixels+x]=matrix.get(x,y)?0xff000000:0xffffffff;
             Bitmap bitmap=Bitmap.createBitmap(colors,pixels,pixels,Bitmap.Config.RGB_565); qr.setImageBitmap(bitmap);
-            content.addView(qr,new LinearLayout.LayoutParams(dp(190),dp(190)));
-            TextView instructions=new TextView(activity); instructions.setTextSize(18); instructions.setPadding(dp(24),0,0,0);
+            qr.setBackground(Ui.shape(activity,0xFFFFFFFF,18,0)); qr.setPadding(dp(4),dp(4),dp(4),dp(4)); content.addView(qr,new LinearLayout.LayoutParams(dp(204),dp(204)));
+            TextView instructions=new TextView(activity); instructions.setTextSize(17); instructions.setTextColor(Ui.TEXT); instructions.setLineSpacing(dp(3),1); instructions.setPadding(dp(24),0,0,0);
             instructions.setText("1. Telefon i TV połącz z tą samą siecią.\n2. Zeskanuj QR lub otwórz w telefonie:\n"+server.url()+"\n\n3. Wpisz kod: "+server.code()+"\n\nWpisz dane od dostawcy na telefonie.\nFormularz zamknie się po 5 minutach.");
             content.addView(instructions,new LinearLayout.LayoutParams(0,-2,1));
             dialog=new Ui.Dialog(activity).setTitle("Dodaj źródło przez telefon").setView(content).setNegativeButton("Zamknij",(d,w) -> close()).create();
-            dialog.setOnDismissListener(d -> close()); dialog.show();
+            dialog.setOnDismissListener(d -> close()); dialog.show(); if(dialog.getWindow()!=null) dialog.getWindow().setLayout(Ui.dialogWidth(activity,680),-2);
             ui.postDelayed(() -> { close(); if(!activity.isFinishing() && !activity.isDestroyed()) Toast.makeText(activity,"Kod wygasł. Otwórz „Dodaj przez telefon” ponownie.",Toast.LENGTH_LONG).show(); },300000);
         } catch(Exception failure) {
             close(); new Ui.Dialog(activity).setTitle("Połączenie przez telefon").setMessage("Połącz telewizor i telefon z tą samą siecią domową. Sieć gościnna lub izolacja urządzeń w routerze może blokować połączenie. Spróbuj ponownie albo wpisz źródło pilotem.").setPositiveButton("OK",null).show();

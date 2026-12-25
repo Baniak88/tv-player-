@@ -1,23 +1,56 @@
 <resources>
     <style name="BaseAppTheme" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans-serif</item>
-        <item name="android:colorAccent">#FF3D5E</item>
-        <item name="android:colorControlActivated">#FF3D5E</item>
-        <item name="android:textColorHighlight">#7A2A3B</item>
+        <item name="android:colorAccent">#FFC21A</item>
+        <item name="android:colorControlActivated">#FFC21A</item>
+        <item name="android:textColorHighlight">#66FFC21A</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:statusBarColor">#0B0C0F</item>
-        <item name="android:navigationBarColor">#0B0C0F</item>
+        <item name="android:statusBarColor">#0A0E10</item>
+        <item name="android:navigationBarColor">#0A0E10</item>
         <item name="android:windowActionModeOverlay">true</item>
-        <item name="android:windowBackground">#0B0C0F</item>
+        <item name="android:windowBackground">#0A0E10</item>
         <item name="android:alertDialogTheme">@style/AppDialog</item>
+        <item name="android:editTextStyle">@style/AppInput</item>
     </style>
-    <!-- Neutral graphite dialogs instead of the default grey Material ones. -->
+    <!-- Slate dialogs instead of the default grey Material ones. -->
     <style name="AppDialog" parent="android:style/Theme.Material.Dialog.Alert">
-        <item name="android:colorBackground">#17191E</item>
+        <item name="android:colorBackground">#1A262B</item>
         <item name="android:windowBackground">@drawable/dialog_background</item>
-        <item name="android:colorAccent">#FF3D5E</item>
-        <item name="android:textColorPrimary">#F4F5F7</item>
-        <item name="android:textColorSecondary">#A4A8B2</item>
+        <item name="android:colorAccent">#FFC21A</item>
+        <item name="android:textColorPrimary">#F4F6F7</item>
+        <item name="android:textColorSecondary">#ABB7BC</item>
+        <item name="android:windowTitleStyle">@style/AppDialogTitle</item>
+        <item name="android:editTextStyle">@style/AppInput</item>
+        <item name="android:buttonBarButtonStyle">@style/AppDialogButton</item>
+        <item name="android:buttonBarPositiveButtonStyle">@style/AppDialogButton</item>
+        <item name="android:buttonBarNegativeButtonStyle">@style/AppDialogButton</item>
+        <item name="android:buttonBarNeutralButtonStyle">@style/AppDialogButton</item>
+    </style>
+    <style name="AppDialogTitle">
+        <item name="android:maxLines">2</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:textSize">20sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">#F4F6F7</item>
+    </style>
+    <style name="AppDialogButton" parent="android:style/Widget.Material.Button.Borderless">
+        <item name="android:background">@drawable/dialog_button</item>
+        <item name="android:textColor">@color/dialog_button_text</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:minWidth">72dp</item>
+        <item name="android:paddingLeft">18dp</item>
+        <item name="android:paddingRight">18dp</item>
+    </style>
+    <style name="AppInput" parent="android:style/Widget.Material.EditText">
+        <item name="android:background">@drawable/input_background</item>
+        <item name="android:minHeight">56dp</item>
+        <item name="android:paddingLeft">16dp</item>
+        <item name="android:paddingRight">16dp</item>
+        <item name="android:textColor">#F4F6F7</item>
+        <item name="android:textColorHint">#8E9BA1</item>
     </style>
     <style name="AppTheme" parent="@style/BaseAppTheme" />
 </resources>

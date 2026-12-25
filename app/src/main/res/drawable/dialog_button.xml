@@ -1,0 +1,8 @@
+<!-- Dialog actions: quiet text buttons on touch screens, a solid white pill under the remote's focus. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android" android:insetTop="2dp" android:insetBottom="2dp" android:insetLeft="3dp" android:insetRight="3dp">
+    <selector>
+        <item android:state_pressed="true"><shape><solid android:color="#59FFFFFF" /><corners android:radius="24dp" /></shape></item>
+        <item android:state_focused="true"><shape><solid android:color="#FFFFFF" /><corners android:radius="24dp" /></shape></item>
+        <item><shape><solid android:color="#14FFFFFF" /><corners android:radius="24dp" /></shape></item>
+    </selector>
+</inset>
