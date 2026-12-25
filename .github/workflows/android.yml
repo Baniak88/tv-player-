@@ -4,6 +4,11 @@ on:
     branches: [main, feature/android-player, 'fix/android-**', 'ccr-*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the release after the tests pass
+        type: boolean
+        default: true
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -30,11 +35,11 @@ jobs:
         run: |
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs android/build/outputs/apk/debug/android-debug.apk
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging android/build/outputs/apk/debug/android-debug.apk | tee android-package.txt
-          grep -q "name='pl.tvplayer.preview' versionCode='63' versionName='2.2.4'" android-package.txt
+          grep -q "name='pl.tvplayer.preview' versionCode='64' versionName='2.3.0'" android-package.txt
           grep -q "launchable-activity: name='pl.tvplayer.TvActivity'" android-package.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: OKTV-Android-2.2.4
+          name: OKTV-Android-2.3.0
           retention-days: 5
           path: |
             android/build/outputs/apk/debug/android-debug.apk
@@ -47,7 +52,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: {name: OKTV-Android-2.2.4, path: apk}
+        with: {name: OKTV-Android-2.3.0, path: apk}
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -79,12 +84,12 @@ jobs:
         with: {name: Android-FireStick-test-report, path: android-tv-smoke-output/, retention-days: 5}
   publish-apk:
     needs: install-smoke
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.publish
     runs-on: ubuntu-latest
     permissions: {contents: write}
     steps:
       - uses: actions/download-artifact@v4
-        with: {name: OKTV-Android-2.2.4, path: apk}
+        with: {name: OKTV-Android-2.3.0, path: apk}
       - name: Publish Android port while preserving the original TV package
         env:
           GH_TOKEN: ${{ github.token }}
@@ -93,10 +98,10 @@ jobs:
         run: |
           gh release download v0.9.16-tv-preview --pattern OKTV-Player-TV.apk --dir firestick-original
           echo '6e75e4949b117e135b35b3e5ac59133d766ebc364c5cb90cb0418634043e9e39  firestick-original/OKTV-Player-TV.apk' | sha256sum -c -
-          cp apk/debug/android-debug.apk OKTV-Player-Android-2.2.4.apk
-          sha256sum OKTV-Player-Android-2.2.4.apk > SHA256SUMS-Android.txt
-          gh release create v2.2.4-android OKTV-Player-Android-2.2.4.apk SHA256SUMS-Android.txt --target "$SOURCE_SHA" --prerelease --latest=false --title "OKTV Player Android 2.2.4" --notes "Wersja 2.2.4: filmy i seriale pobierają się na bieżąco przez jedno połączenie, które nie jest zrywane ani podczas pauzy, ani przy przewijaniu w pobranej części, więc dostawca nie odrzuca wznowienia kodem HTTP 458; gesty jasności i głośności w odtwarzaczu na telefonie."
-          # The newest Android release, 2.2.2 and 0.9.38 (previous, as fallbacks) stay; older ones are removed with their tags.
+          cp apk/debug/android-debug.apk OKTV-Player-Android-2.3.0.apk
+          sha256sum OKTV-Player-Android-2.3.0.apk > SHA256SUMS-Android.txt
+          gh release create v2.3.0-android OKTV-Player-Android-2.3.0.apk SHA256SUMS-Android.txt --target "$SOURCE_SHA" --prerelease --latest=false --title "OKTV Player Android 2.3.0" --notes "Nowy wygląd całej aplikacji: szklany górny pasek z zakładkami, tło w kolorach okładki, plakaty wypełniające kafelki, wyraźna ramka wyboru oraz odświeżone szczegóły, odtwarzacz, menu i formularze. Działanie, konto i ulubione bez zmian."
+          # The newest Android release, 2.2.4, 2.2.2 and 0.9.38 (previous, as fallbacks) stay; older ones are removed with their tags.
           gh release list --limit 200 --json tagName --jq '.[].tagName|select(endswith("-android"))' | while read -r tag; do
-            [ "$tag" = v2.2.4-android ] || [ "$tag" = v2.2.2-android ] || [ "$tag" = v0.9.38-android ] || gh release delete "$tag" --yes --cleanup-tag || true
+            [ "$tag" = v2.3.0-android ] || [ "$tag" = v2.2.4-android ] || [ "$tag" = v2.2.2-android ] || [ "$tag" = v0.9.38-android ] || gh release delete "$tag" --yes --cleanup-tag || true
           done

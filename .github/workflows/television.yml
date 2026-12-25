@@ -6,6 +6,11 @@ on:
   pull_request:
     paths: ['tv/**', 'samsung/**', 'app/src/main/**', 'app/src/androidTestSeries/**', 'app/src/androidTest/assets/**', 'settings.gradle', 'scripts/*tv*', 'scripts/*samsung*', 'scripts/*firestick*', 'scripts/tests/**', 'CHROMEBOOK-FIRESTICK.md', '.github/workflows/television.yml']
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the release after the tests pass
+        type: boolean
+        default: true
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -110,7 +115,7 @@ jobs:
         with: {name: samsung-preview-report, path: tv-smoke-output/, retention-days: 5}
   publish-tv:
     # Source pushes and PRs validate code; publishing a preview is a manual action.
-    if: ${{ github.event_name == 'workflow_dispatch' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
     needs: [fire-test, samsung-test]
     runs-on: ubuntu-latest
     permissions: {contents: write}
@@ -127,18 +132,18 @@ jobs:
           GH_REPO: ${{ github.repository }}
           SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          cp apk/debug/tv-debug.apk OKTV-Player-TV-2.2.3.apk
+          cp apk/debug/tv-debug.apk OKTV-Player-TV-2.3.0.apk
           # A fixed file name on the latest release gives Fire TV "Downloader" one permanent link:
           # https://github.com/<owner>/<repo>/releases/latest/download/OKTV-Player-TV.apk
           cp apk/debug/tv-debug.apk OKTV-Player-TV.apk
-          gh release delete v2.2.3-tv --yes --cleanup-tag || true
-          gh release create v2.2.3-tv --target "$SOURCE_SHA" --latest --title "OKTV Player TV 2.2.3" --notes "Filmy i seriale pobierają się na bieżąco przez jedno połączenie, które nie jest zrywane ani podczas pauzy, ani przy przewijaniu w pobranej części, więc dostawca nie odrzuca wznowienia kodem HTTP 458."
-          gh release upload v2.2.3-tv OKTV-Player-TV.apk OKTV-Player-TV-2.2.3.apk bundle/OKTV-FireStick-Chromebook.zip
-          # Keep the current TV release, 0.9.26 (previous, as a fallback), the 0.9.16 baseline the Android workflow verifies, Android releases
+          gh release delete v2.3.0-tv --yes --cleanup-tag || true
+          gh release create v2.3.0-tv --target "$SOURCE_SHA" --latest --title "OKTV Player TV 2.3.0" --notes "Nowy wygląd całej aplikacji: szklany górny pasek z zakładkami, tło w kolorach okładki, plakaty wypełniające kafelki, wyraźna ramka wyboru oraz odświeżone szczegóły, odtwarzacz, menu i formularze. Działanie, konto i ulubione bez zmian."
+          gh release upload v2.3.0-tv OKTV-Player-TV.apk OKTV-Player-TV-2.3.0.apk bundle/OKTV-FireStick-Chromebook.zip
+          # Keep the current TV release, 2.2.3, 2.2.2 and 0.9.26 (fallbacks), Mi Box packages, the 0.9.16 baseline the Android workflow verifies, Android releases
           # (cleaned by their own workflow) and the newest phone 1.x release; delete everything older with its tag.
           newest_phone=$(gh release list --limit 200 --json tagName --jq '[.[].tagName|select(test("^v1\\."))][0] // ""')
           gh release list --limit 200 --json tagName --jq '.[].tagName' | while read -r tag; do
-            case "$tag" in v2.2.3-tv|v2.2.2-tv|v0.9.26-tv-preview|v0.9.16-tv-preview|*-android|"$newest_phone") continue;; esac
+            case "$tag" in v2.3.0-tv|v2.2.3-tv|v2.2.2-tv|v0.9.26-tv-preview|v0.9.16-tv-preview|*-android|*-mibox-preview|"$newest_phone") continue;; esac
             gh release delete "$tag" --yes --cleanup-tag || true
           done
 
