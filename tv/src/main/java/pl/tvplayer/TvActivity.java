@@ -545,6 +545,8 @@ public final class TvActivity extends Activity {
         if(current.startsWith("Brak aktualnego")) current="";
         current=current.replaceFirst("^\\s*\\d{1,2}:\\d{2}\\s*[–-]\\s*\\d{1,2}:\\d{2}\\s+","");
         row.epg.setText(current);
+        // A channel without a programme or badges keeps its height; only the name moves to the middle of the card.
+        ((View)row.name.getParent()).setTranslationY(current.isEmpty() && row.badges.getVisibility()!=View.VISIBLE?dp(14):0);
         long now=System.currentTimeMillis()/1000; Guide.Program playing=null;
         if(data!=null) for(Guide.Program program:data.programs()) if(program.current(now)) playing=program;
         if(row.progress!=null) { row.progress.setVisibility(playing==null?View.INVISIBLE:View.VISIBLE); if(playing!=null) row.progress.setProgress((int)Math.max(0,Math.min(1000,(now-playing.start())*1000/Math.max(1,playing.end()-playing.start())))); }

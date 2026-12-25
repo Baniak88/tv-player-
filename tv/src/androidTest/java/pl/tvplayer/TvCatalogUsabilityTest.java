@@ -90,10 +90,15 @@ public class TvCatalogUsabilityTest {
             assertNotNull(node("Nawigacja")); key(KeyEvent.KEYCODE_BACK); key(KeyEvent.KEYCODE_DPAD_UP); key(KeyEvent.KEYCODE_DPAD_UP); key(KeyEvent.KEYCODE_DPAD_LEFT); key(KeyEvent.KEYCODE_DPAD_CENTER); waitFor("Home action missing",() -> find(home.getWindow().getDecorView(),"Kanały i program TV")!=null);
             waitHomeShortcut(); key(KeyEvent.KEYCODE_DPAD_RIGHT); key(KeyEvent.KEYCODE_DPAD_CENTER); waitFor("Real film missing",() -> { try { return home.hasWindowFocus() && !(Boolean)field(home,"home") && field(home,"section").equals("movie") && (Boolean)field(home,"catalogReady") && find(home.getWindow().getDecorView(),"Ostatni rejs – wersja reżyserska (2024) · 1")!=null; } catch(Exception e) { return false; } });
             TvShelfView shelves=(TvShelfView)field(home,"shelves"); assertNotNull("Movies must use category shelves",shelves); waitFor("Shelf has no remote focus",shelves::hasFocus);
-            instrument().runOnMainSync(() -> { View hero=shelves.getLayoutManager().findViewByPosition(0); assertNotNull("Selected title banner must remain visible",hero); assertTrue("Selected title banner was clipped",hero.getTop()>=0); });
+            View banner=(View)field(home,"hero"); assertNotNull("Selected title banner must remain visible",banner);
+            instrument().runOnMainSync(() -> {
+                Rect seen=new Rect(); assertTrue("Selected title banner must remain visible",banner.isShown() && banner.getGlobalVisibleRect(seen)); assertEquals("Selected title banner was clipped",banner.getHeight(),seen.height());
+                assertNotNull("The banner must name the selected title",find(banner,shelves.selected().name()));
+                View firstRow=shelves.getLayoutManager().findViewByPosition(1); assertNotNull("The first shelf must be in view",firstRow); assertTrue("The first shelf was clipped",firstRow.getTop()>=0);
+            });
             assertNull(find(home.getWindow().getDecorView(),"UK| SKY CINEMA ACTION FHD 1")); screenshot("tv096-movies-"+width+".png");
             click("Opcje"); click("Widok"); click("Siatka plakatów");
-            grid=(GridView)field(home,"posters"); assertEquals(width==960?5:6,grid.getNumColumns());
+            grid=(GridView)field(home,"posters"); assertEquals(width==960?6:7,grid.getNumColumns());
             ImageView artwork=(ImageView)((android.widget.FrameLayout)((android.widget.LinearLayout)grid.getChildAt(0)).getChildAt(0)).getChildAt(1); assertEquals(ImageView.ScaleType.FIT_CENTER,artwork.getScaleType());
             click("Opcje"); click("Widok"); click("Lista"); assertEquals(View.VISIBLE,((ListView)field(home,"list")).getVisibility()); screenshot("tv096-movies-list-"+width+".png");
             click("Opcje"); click("Widok"); click("Rzędy okładek"); assertNotNull(field(home,"shelves"));
