@@ -23,6 +23,16 @@ public class TvProviderAnswerTest {
     @Test public void emptyLiveAnswerIsTriedAgain() throws Exception { play(true,"/live/2.ts",""); }
     @Test public void panelMessageInPlaceOfAFilmIsNotKeptInTheCache() throws Exception { play(false,"/movie/2.ts","Too many connections"); }
 
+    @Test public void liveReserveGrowsAfterEachInterruption() {
+        LiveLoadControl control=new LiveLoadControl(30000,60000,1500,3500,72*1024*1024,10000); androidx.media3.exoplayer.analytics.PlayerId id=androidx.media3.exoplayer.analytics.PlayerId.UNSET; control.onPrepared(id);
+        assertTrue("Channels must still start fast",control.shouldStartPlayback(state(id,1600,false)));
+        assertFalse(control.shouldStartPlayback(state(id,4000,true))); assertTrue(control.shouldStartPlayback(state(id,5000,true))); assertEquals(1,LiveLoadControl.interruptions);
+        assertFalse(control.shouldStartPlayback(state(id,5000,true))); assertTrue(control.shouldStartPlayback(state(id,7600,true))); assertEquals(2,LiveLoadControl.interruptions);
+    }
+    private static androidx.media3.exoplayer.LoadControl.Parameters state(androidx.media3.exoplayer.analytics.PlayerId id,long bufferedMs,boolean rebuffering) {
+        return new androidx.media3.exoplayer.LoadControl.Parameters(id,Timeline.EMPTY,new androidx.media3.exoplayer.source.MediaSource.MediaPeriodId(0),0,bufferedMs*1000,1f,true,rebuffering,C.TIME_UNSET);
+    }
+
     private static String playlist() { return "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:60\n#EXT-X-MEDIA-SEQUENCE:0\n#EXTINF:10.0,\n/segment.ts\n#EXT-X-ENDLIST\n"; }
 
     private void play(boolean live,String path,String answer) throws Exception {

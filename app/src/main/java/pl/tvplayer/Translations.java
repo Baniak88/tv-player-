@@ -32,7 +32,7 @@ final class Translations {
             "Dodaj do ulubionych", "Add to favourites", "Usuń z ulubionych", "Remove from favourites", "Program TV i archiwum", "TV guide and catch-up",
             "Opcje odtwarzania", "Playback options", "Ścieżka audio", "Audio track", "Napisy", "Subtitles", "Odtwórz od początku", "Play from start",
             "Obraz w obrazie (PiP)", "Picture in picture (PiP)", "Nagraj kanał do pliku", "Record channel to file", "Zatrzymaj nagrywanie", "Stop recording",
-            "Cofnij o 30 sekund", "Back 30 seconds", "Głośność i jasność", "Volume and brightness", "Połączenie internetowe", "Internet connection", "Zgodność dźwięku", "Audio compatibility",
+            "Cofnij o 30 sekund", "Back 30 seconds", "Głośność i jasność", "Volume and brightness", "Połączenie internetowe", "Internet connection", "Zgodność dźwięku", "Audio compatibility", "Informacje o odtwarzaniu", "Playback information",
             "Włącz, wyłącz lub zmień język", "Turn on, off or change language", "Program TV i powtórki", "TV guide and replays", "Oglądaj w małym oknie", "Watch in a small window",
             "EPG i oglądanie od początku", "EPG and start-over", "Teraz: standard", "Now: standard", "Teraz: słabszy internet", "Now: slower internet",
             "Automatycznie", "Automatic", "Wyłącz napisy", "Subtitles off", "Automatycznie · HDMI / Dolby", "Automatic · HDMI / Dolby", "Stereo PCM · gdy brak dźwięku", "Stereo PCM · if there is no sound",

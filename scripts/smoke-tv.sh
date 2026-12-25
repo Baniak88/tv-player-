@@ -41,7 +41,7 @@ done
 cat tv-smoke-output/series-remote.txt tv-smoke-output/homeAndMoviesWorkWithRemoteOnly.txt tv-smoke-output/oktvHomeReachesManagementAndAboutWithRemote.txt tv-smoke-output/bouquetsAndItemOptionsWorkWithRemote.txt tv-smoke-output/credentialsAreEncryptedAndReadableAfterRestart.txt tv-smoke-output/playerKeepsLandscapeAndHandlesRemoteMenu.txt tv-smoke-output/catalogOpensMovieDetailsAndRemoteCanFavoriteAndPlay.txt tv-smoke-output/m3uMovieCanResumeAndRestartWithoutMetadataApi.txt > tv-smoke-output/navigation.txt
 if ((failures==0)); then echo 'TV_REMOTE_CHECKS_PASSED=8' | tee -a tv-smoke-output/navigation.txt; fi
 run_case 'pl.tvplayer.PlaybackRecoveryTest,pl.tvplayer.PlaybackBandwidthTest,pl.tvplayer.StreamResumptionTest' playback 11
-run_case 'pl.tvplayer.TvProviderAnswerTest' provider-answers 4
+run_case 'pl.tvplayer.TvProviderAnswerTest' provider-answers 5
 run_case 'pl.tvplayer.TvPhoneSetupTest' phone-setup
 run_case 'pl.tvplayer.TvSettingsTest' settings 4
 run_case 'pl.tvplayer.TvRecordingTest' recording 3
@@ -58,7 +58,7 @@ for name in tv-home tv-movies tv-bouquet series-television movie-television tv-p
   adb exec-out run-as pl.tvplayer.television cat "files/$name.png" > "tv-smoke-output/$name.png" || true
 done
 if ((failures>0)); then echo "TV_NATIVE_FAILED_SUITES=$failures"; exit 1; fi
-echo "TV_NATIVE_CHECKS_PASSED=46"
+echo "TV_NATIVE_CHECKS_PASSED=47"
 # The published build is the release one: it must install over the tested copy (same key), start and stay up.
 adb install -r apk/release/tv-release.apk
 adb logcat -c

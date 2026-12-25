@@ -134,18 +134,18 @@ jobs:
           GH_REPO: ${{ github.repository }}
           SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          cp apk/release/tv-release.apk OKTV-Player-TV-2.3.1.apk
+          cp apk/release/tv-release.apk OKTV-Player-TV-2.3.2.apk
           # A fixed file name on the latest release gives Fire TV "Downloader" one permanent link:
           # https://github.com/<owner>/<repo>/releases/latest/download/OKTV-Player-TV.apk
           cp apk/release/tv-release.apk OKTV-Player-TV.apk
-          gh release delete v2.3.1-tv --yes --cleanup-tag || true
-          gh release create v2.3.1-tv --target "$SOURCE_SHA" --latest --title "OKTV Player TV 2.3.1" --notes "Płynniejsze działanie na Fire Sticku: zoptymalizowana wersja aplikacji, szybsze przechodzenie między rzędami i bukietami. Naprawiony błąd ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED, gdy dostawca odsyła playlistę HLS albo chwilowo pustą odpowiedź. Instaluje się na poprzednią wersję; konto i ulubione zostają. Ten sam plik APK działa na Fire Stick i Android TV. Pakiet Samsung (.wgt) jest niepodpisany i wymaga własnego certyfikatu Samsung."
-          gh release upload v2.3.1-tv OKTV-Player-TV.apk OKTV-Player-TV-2.3.1.apk bundle/OKTV-FireStick-Chromebook.zip "$(find widget -name TV-Player-Samsung-2.3.0-unsigned.wgt -print -quit)"
+          gh release delete v2.3.2-tv --yes --cleanup-tag || true
+          gh release create v2.3.2-tv --target "$SOURCE_SHA" --latest --title "OKTV Player TV 2.3.2" --notes "Kanały na żywo: po przerwie na ładowanie aplikacja zbiera większy zapas, żeby kolejne wahania sieci nie zatrzymywały obrazu. Nowa pozycja Informacje o odtwarzaniu w opcjach odtwarzacza. Instaluje się na poprzednią wersję; konto i ulubione zostają. Pakiet Samsung (.wgt) jest niepodpisany i wymaga własnego certyfikatu Samsung."
+          gh release upload v2.3.2-tv OKTV-Player-TV.apk OKTV-Player-TV-2.3.2.apk bundle/OKTV-FireStick-Chromebook.zip "$(find widget -name TV-Player-Samsung-2.3.0-unsigned.wgt -print -quit)"
           # Keep the current TV release, 2.2.3, 2.2.2 and 0.9.26 (fallbacks), Mi Box packages, the 0.9.16 baseline the Android workflow verifies, Android releases
           # (cleaned by their own workflow) and the newest phone 1.x release; delete everything older with its tag.
           newest_phone=$(gh release list --limit 200 --json tagName --jq '[.[].tagName|select(test("^v1\\."))][0] // ""')
           gh release list --limit 200 --json tagName --jq '.[].tagName' | while read -r tag; do
-            case "$tag" in v2.3.1-tv|v2.3.0-tv|v2.2.3-tv|v2.2.2-tv|v0.9.26-tv-preview|v0.9.16-tv-preview|*-android|*-mibox-preview|"$newest_phone") continue;; esac
+            case "$tag" in v2.3.2-tv|v2.3.1-tv|v2.3.0-tv|v2.2.3-tv|v2.2.2-tv|v0.9.26-tv-preview|v0.9.16-tv-preview|*-android|*-mibox-preview|"$newest_phone") continue;; esac
             gh release delete "$tag" --yes --cleanup-tag || true
           done
 

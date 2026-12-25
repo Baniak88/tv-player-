@@ -278,9 +278,11 @@ public class PlayerActivity extends Activity {
         if(adjustments!=null) labels.add("Głośność i jasność");
         labels.add("Połączenie internetowe");
         if(television) labels.add("Zgodność dźwięku");
+        labels.add("Informacje o odtwarzaniu");
         android.content.DialogInterface.OnClickListener choose=(d,index) -> {
             if(labels.get(index).equals("Odśwież obraz")) { reloadPlayback(); return; }
             final int i=index-shift;
+            if(labels.get(index).equals("Informacje o odtwarzaniu")) { PlaybackStats.show(this,() -> player,!onDemand); return; }
             if(labels.get(index).equals("Zgodność dźwięku")) { chooseAudioOutput(); return; }
             if(labels.get(index).equals("Połączenie internetowe")) { PlaybackSettings.choose(this,() -> {
                 boolean playing=player!=null && player.getPlayWhenReady();

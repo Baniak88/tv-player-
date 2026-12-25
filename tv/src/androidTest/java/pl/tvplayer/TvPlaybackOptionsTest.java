@@ -73,6 +73,7 @@ public class TvPlaybackOptionsTest {
                 return new MockResponse().setHeader("Content-Type","video/mp2t").setBody(new okio.Buffer().write(stream));
             }}); server.start();
             activity=(PlayerActivity)instrument().startActivitySync(new Intent(context(),PlayerActivity.class).putExtra("television",true).putExtra("url",server.url("/live/test/pass/12.ts").toString()).putExtra("name","Test archiwum").putExtra("kind","tv").putExtra("days",2).putExtra("timezone","UTC").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK));
+            options("Informacje o odtwarzaniu"); waitFor("Playback measurements missing",() -> node("Zamknij")!=null); click("Zamknij");
             options("Program TV i archiwum"); waitFor("EPG unavailable",() -> node("TERAZ · "+java.time.format.DateTimeFormatter.ofPattern("dd.MM HH:mm").withZone(java.time.ZoneId.systemDefault()).format(java.time.Instant.ofEpochSecond(now-600))+"  Archiwum testowe  ↶")!=null);
             String label="TERAZ · "+java.time.format.DateTimeFormatter.ofPattern("dd.MM HH:mm").withZone(java.time.ZoneId.systemDefault()).format(java.time.Instant.ofEpochSecond(now-600))+"  Archiwum testowe  ↶"; click(label); assertNotNull(node("Opis programu")!=null?node("Opis programu"):node("Oglądaj od początku"));
             Instrumentation.ActivityMonitor monitor=instrument().addMonitor(PlayerActivity.class.getName(),null,false);

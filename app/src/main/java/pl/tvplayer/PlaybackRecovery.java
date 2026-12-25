@@ -21,7 +21,7 @@ final class PlaybackRecovery implements Player.Listener {
     private final Runnable retry=this::retry;
     /** Restarts a stream that stays in buffering or stops advancing without the player reporting an error. */
     private final Runnable stall=this::checkStall;
-    private long lastPosition=-1,lastMoved;
+    private long lastPosition=-1,lastMoved,lastBuffered;
     /** Video watchdog: rendered frames must keep coming while the audio clock (position) advances. */
     private long lastFrames=-1,framesMoved,positionAtFrames;
     /** Only a picture that was really moving (not a radio slide) can freeze; and a stream gets at most two such restarts. */
@@ -137,7 +137,7 @@ final class PlaybackRecovery implements Player.Listener {
     }
     /** Re-arms the stall check whenever playback state changes; it runs every few seconds while the user expects playback. */
     private void watch() {
-        ui.removeCallbacks(stall); lastPosition=-1; lastFrames=-1; videoFlowing=false; lastMoved=framesMoved=android.os.SystemClock.elapsedRealtime();
+        ui.removeCallbacks(stall); lastPosition=-1; lastBuffered=0; lastFrames=-1; videoFlowing=false; lastMoved=framesMoved=android.os.SystemClock.elapsedRealtime();
         if(!closed && player.getPlayWhenReady()) ui.postDelayed(stall,CHECK_MS);
     }
     private void checkStall() {
@@ -147,7 +147,9 @@ final class PlaybackRecovery implements Player.Listener {
         if(state==Player.STATE_READY || state==Player.STATE_BUFFERING) {
             long position=player.getCurrentPosition();
             if(position!=lastPosition) { lastPosition=position; lastMoved=now; }
-            else if(now-lastMoved>=(live?LIVE_STALL_MS:STALL_MS)) { restart(); return; }
+            else if(state==Player.STATE_BUFFERING && player.getTotalBufferedDuration()>lastBuffered+200) lastMoved=now; // still filling the reserve
+            if(state==Player.STATE_BUFFERING) lastBuffered=player.getTotalBufferedDuration();
+            if(now-lastMoved>=(live?LIVE_STALL_MS:STALL_MS)) { restart(); return; }
             if(state==Player.STATE_READY && player.isPlaying() && videoFrozen(now,position)) { restart(); return; }
         }
         ui.postDelayed(stall,CHECK_MS);
