@@ -73,7 +73,7 @@ public final class TvActivity extends Activity {
         scheduleGuides();
     };
     private static final class ChannelRow {
-        LinearLayout view; ImageView logo; TextView number,name,badges,epg,star; ProgressBar progress; Channel channel; boolean requested;
+        LinearLayout view; ImageView logo; TextView number,name,badges,epg,star; ProgressBar progress; Channel channel; boolean requested; Boolean tinted;
         TextView initials;
     }
     private static final class Poster {
@@ -103,8 +103,10 @@ public final class TvActivity extends Activity {
      * shouting all-caps name becomes readable. Names without a tag stay as they are.
      */
     private static final Set<String> ACRONYMS=new HashSet<>(Arrays.asList("TV","HD","FHD","UHD","SD","4K","VIP","PL","UK","US","EN","DE","HBO","TVN","TVP","BBC","CNN","ESPN","VOD","PPV","MMA","UFC","NBA","NFL","NHL","F1","AXN","AMC","MTV","ID","USA"));
+    private static final java.util.regex.Pattern TAGGED=java.util.regex.Pattern.compile("^\\s*\\|?\\s*([A-Za-z0-9+]{2,5})\\s*\\|\\s*(.+)$"),SHOW_TIME=java.util.regex.Pattern.compile("^\\s*\\d{1,2}:\\d{2}\\s*[–-]\\s*\\d{1,2}:\\d{2}\\s+"),
+        IS_4K=java.util.regex.Pattern.compile("\\b(4K|UHD)\\b"),IS_FHD=java.util.regex.Pattern.compile("\\bFHD\\b"),IS_HD=java.util.regex.Pattern.compile("\\bHD\\b");
     static String[] bouquetLabel(String label) {
-        java.util.regex.Matcher tagged=java.util.regex.Pattern.compile("^\\s*\\|?\\s*([A-Za-z0-9+]{2,5})\\s*\\|\\s*(.+)$").matcher(label);
+        java.util.regex.Matcher tagged=TAGGED.matcher(label);
         String tag="",name=label.trim();
         if(tagged.matches()) { tag=tagged.group(1).toUpperCase(Locale.ROOT); name=tagged.group(2).trim(); }
         if(name.length()>3 && name.equals(name.toUpperCase(Locale.ROOT)) && !name.equals(name.toLowerCase(Locale.ROOT))) {
@@ -197,7 +199,7 @@ public final class TvActivity extends Activity {
         navigationTabs=TopBar.build(header,activeTab(),index -> { if(index==0) showHome(); else if(index<=3) open(new String[]{"tv","movie","series"}[index-1]); else if(index==4) { if(home) open("movie"); search(); } else if(home) homeOptions(); else catalogOptions(); });
     }
     private static String focusName(View view) { return view==null?"null":view.getClass().getSimpleName()+(view.getContentDescription()!=null?"/"+view.getContentDescription():view instanceof TextView?"/"+((TextView)view).getText():""); }
-    private void focusNavigation() { StackTraceElement[] from=new Throwable().getStackTrace(); TvShelfView.trace("focusNavigation from "+(from.length>1?from[1].getMethodName()+":"+from[1].getLineNumber():"?")+(from.length>2?" < "+from[2].getMethodName()+":"+from[2].getLineNumber():"")); if(navigationTabs!=null) navigationTabs[activeTab()].requestFocus(); }
+    private void focusNavigation() { if(BuildConfig.DEBUG) { StackTraceElement[] from=new Throwable().getStackTrace(); TvShelfView.trace("focusNavigation from "+(from.length>1?from[1].getMethodName()+":"+from[1].getLineNumber():"?")+(from.length>2?" < "+from[2].getMethodName()+":"+from[2].getLineNumber():"")); } if(navigationTabs!=null) navigationTabs[activeTab()].requestFocus(); }
     private TvShelfView createShelves() {
         return new TvShelfView(this,new TvShelfView.Actions() {
             public void selected(Channel channel,String row,int index) { describeCard(channel,row); }
@@ -373,7 +375,7 @@ public final class TvActivity extends Activity {
         bouquets=new ListView(this); bouquets.setId(View.generateViewId()); bouquets.setDivider(null); bouquets.setSelector(Look.cursor(this,14,Ui.TV_SELECT)); bouquets.setDrawSelectorOnTop(false); bouquets.setItemsCanFocus(false); bouquets.setPadding(dp(6),dp(6),dp(6),dp(6)); bouquets.setClipToPadding(false); bouquets.setBackground(Look.panel(this,18)); bouquets.setVerticalScrollBarEnabled(false);
         bouquets.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             public void onNothingSelected(AdapterView<?> parent) {}
-            public void onItemSelected(AdapterView<?> parent,View view,int position,long id) { if(parent==bouquets && parent.hasFocus() && !busy && !rebinding) chooseGroup(position,false); }
+            public void onItemSelected(AdapterView<?> parent,View view,int position,long id) { if(parent==bouquets && parent.hasFocus() && !busy && !rebinding) browseGroup(position); }
         });
         bouquets.setOnItemClickListener((parent,view,position,id) -> chooseGroup(position,true));
         bouquets.setOnKeyListener((view,key,event) -> {
@@ -467,7 +469,12 @@ public final class TvActivity extends Activity {
     }
     private boolean listMode() { return section.equals("tv") || !seriesTitle.isEmpty() || navigationStore().getString("view-"+section,"shelves").equals("list"); }
     private AbsListView contentView() { return listMode()?list:posters; }
+    /** Every bouquet restarts the live preview, so bouquets that are only passed on the way are skipped. */
+    private int browsedGroup;
+    private final Runnable browsing=() -> { if(!home && bouquets!=null && bouquets.hasFocus() && !busy && !rebinding && bouquets.getSelectedItemPosition()==browsedGroup) chooseGroup(browsedGroup,false); };
+    private void browseGroup(int position) { browsedGroup=position; ui.removeCallbacks(browsing); ui.postDelayed(browsing,section.equals("tv")?350:150); }
     private void chooseGroup(int position,boolean enter) {
+        ui.removeCallbacks(browsing);
         if(position<0 || position>groups.size()) return;
         String next=position==0?"":groups.get(position-1);
         if(!next.equals(group)) { group=next; query=""; filter(); contentView().setSelection(0); bouquets.invalidateViews(); }
@@ -534,7 +541,7 @@ public final class TvActivity extends Activity {
         row.number.setText(channel.kind().equals("tv") && position>=0?String.valueOf(position+1):""); row.number.setVisibility(channel.kind().equals("tv")?View.VISIBLE:View.GONE);
         boolean playing=livePreview!=null && channel.url().equals(livePreview.selectedUrl());
         // Transparent rows let the teal list cursor show through; the channel in the preview gets a faint tint and amber name.
-        row.view.setBackground(rowBackground(playing)); row.name.setTextColor(playing?Ui.TV_GOLD:Ui.TEXT);
+        if(row.tinted==null || row.tinted!=playing) { row.tinted=playing; row.view.setBackground(rowBackground(playing)); } row.name.setTextColor(playing?Ui.TV_GOLD:Ui.TEXT);
         String badge=badges(channel); row.badges.setText(badge); row.badges.setVisibility(badge.isEmpty()?View.GONE:View.VISIBLE);
         if(channel.kind().equals("tv")) showGuide(row,GuideRepository.get(this).peek(channel,false)); else { row.epg.setText(channel.group()); row.epg.setVisibility(View.VISIBLE); }
         boolean noLogo=channel.logo().isEmpty(); row.initials.setText(noLogo?initials(channel.name()):""); row.initials.setVisibility(noLogo?View.VISIBLE:View.GONE); // no empty grey box for channels without a logo
@@ -543,7 +550,7 @@ public final class TvActivity extends Activity {
     private void showGuide(ChannelRow row,GuideRepository.Data data) {
         String current=data==null || data.programs().isEmpty()?"":GuideRepository.summary(data,System.currentTimeMillis()/1000).split("\\n",2)[0];
         if(current.startsWith("Brak aktualnego")) current="";
-        current=current.replaceFirst("^\\s*\\d{1,2}:\\d{2}\\s*[–-]\\s*\\d{1,2}:\\d{2}\\s+","");
+        current=SHOW_TIME.matcher(current).replaceFirst("");
         row.epg.setText(current);
         // A channel without a programme or badges keeps its height; only the name moves to the middle of the card.
         ((View)row.name.getParent()).setTranslationY(current.isEmpty() && row.badges.getVisibility()!=View.VISIBLE?dp(14):0);
@@ -555,7 +562,7 @@ public final class TvActivity extends Activity {
     /** Quality and service badges shown beside the channel name, e.g. "FHD · EPG". */
     private static String badges(Channel channel) {
         String name=channel.name().toUpperCase(Locale.ROOT); List<String> parts=new ArrayList<>();
-        if(name.matches(".*\\b(4K|UHD)\\b.*")) parts.add("4K"); else if(name.matches(".*\\bFHD\\b.*")) parts.add("FHD"); else if(name.matches(".*\\bHD\\b.*")) parts.add("HD");
+        if(IS_4K.matcher(name).find()) parts.add("4K"); else if(IS_FHD.matcher(name).find()) parts.add("FHD"); else if(IS_HD.matcher(name).find()) parts.add("HD");
         if(!channel.epgId().isEmpty()) parts.add("EPG"); if(channel.archiveDays()>0) parts.add("ARCH");
         return String.join(" · ",parts);
     }

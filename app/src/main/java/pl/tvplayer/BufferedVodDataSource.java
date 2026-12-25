@@ -42,7 +42,7 @@ final class BufferedVodDataSource implements DataSource {
     }
 
     @Override public long open(DataSpec spec) throws IOException {
-        if(adaptive(spec.uri)) adaptive.set(true);
+        if(adaptive(spec.uri) || StreamStart.kind(spec.uri)==StreamStart.Kind.PLAYLIST) adaptive.set(true);
         if(adaptive.get() || spec.httpMethod!=DataSpec.HTTP_METHOD_GET || spec.httpBody!=null || !"http".equals(scheme(spec.uri)) && !"https".equals(scheme(spec.uri))) {
             direct=new SeekReuseDataSource(upstream.createDataSource());
             return direct.open(spec);

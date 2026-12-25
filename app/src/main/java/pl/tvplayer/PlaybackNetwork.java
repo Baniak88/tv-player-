@@ -12,7 +12,7 @@ final class PlaybackNetwork {
         DefaultHttpDataSource.Factory http=new DefaultHttpDataSource.Factory()
             .setUserAgent(SourceClient.PLAYER_AGENT).setConnectTimeoutMs(10000).setReadTimeoutMs(12000)
             .setAllowCrossProtocolRedirects(true); // films and episodes are often redirected from http to an https CDN
-        DefaultDataSource.Factory upstream=new DefaultDataSource.Factory(context.getApplicationContext(),http);
+        androidx.media3.datasource.DataSource.Factory upstream=StreamStart.factory(new DefaultDataSource.Factory(context.getApplicationContext(),http));
         // Films and episodes: one connection downloads to the cache and is never left idle (see VodStreamBuffer).
         if(live==null) return new DefaultMediaSourceFactory(BufferedVodDataSource.factory(context,upstream),PlaybackExtractors.create()).setLoadErrorHandlingPolicy(new ProviderLoadErrorPolicy(true));
         GuideRepository guide=GuideRepository.get(context);

@@ -5,6 +5,7 @@ import android.content.Context;
 import android.graphics.*;
 import android.graphics.drawable.*;
 import android.widget.ImageView;
+import java.util.concurrent.*;
 
 /**
  * Full-screen backdrop: a slate gradient that carries a heavily blurred glow of the selected title's artwork.
@@ -15,20 +16,36 @@ final class BackdropView extends ImageView {
     private static final int W=128,H=72,TOP=0xFF1D2C32,MIDDLE=0xFF111A1E,BOTTOM=0xFF080B0D;
     private final Paint paint=new Paint(Paint.FILTER_BITMAP_FLAG|Paint.DITHER_FLAG);
     private final Rect area=new Rect();
+    /** The blur takes long enough on a TV stick to drop frames, so it never runs on the UI thread. */
+    private static final ExecutorService BLENDER=Executors.newSingleThreadExecutor(task -> { Thread thread=new Thread(task,"backdrop-blend"); thread.setDaemon(true); thread.setPriority(Thread.MIN_PRIORITY); return thread; });
+    private static Bitmap plain;
+    private final boolean fades;
+    private volatile int request;
     private Bitmap current,previous; private float shown=1; private ValueAnimator fade; private String url="";
-    BackdropView(Context context) { super(context); setScaleType(ScaleType.CENTER_INSIDE); setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO); current=blend(null); }
+    BackdropView(Context context) { super(context); setScaleType(ScaleType.CENTER_INSIDE); setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO); fades=!weakDevice(context); current=plain(); }
+    private static Bitmap plain() { if(plain==null) plain=blend(null); return plain; }
+    /** Sticks with up to 2 GB of memory: cross-fading two full-screen pictures costs them more frames than it is worth. */
+    private static boolean weakDevice(Context context) {
+        android.app.ActivityManager manager=(android.app.ActivityManager)context.getSystemService(Context.ACTIVITY_SERVICE); if(manager==null) return false;
+        android.app.ActivityManager.MemoryInfo memory=new android.app.ActivityManager.MemoryInfo(); manager.getMemoryInfo(memory); return manager.isLowRamDevice() || memory.totalMem<2200L*1024*1024;
+    }
     /** Uses the same size as the poster cards, so the picture normally comes straight from the memory cache. */
     void show(String artwork) {
-        String next=artwork==null?"":artwork; if(next.equals(url)) return; url=next;
-        if(next.isEmpty()) { ImageLoader.get(getContext()).load("",this,1,1); change(blend(null)); }
+        String next=artwork==null?"":artwork; if(next.equals(url)) return; url=next; request++;
+        if(next.isEmpty()) { ImageLoader.get(getContext()).load("",this,1,1); change(plain()); }
         else ImageLoader.get(getContext()).load(next,this,Ui.dp(getContext(),132),Ui.dp(getContext(),180));
     }
     @Override public void setImageDrawable(Drawable drawable) {
         super.setImageDrawable(drawable);
-        if(drawable instanceof BitmapDrawable picture && picture.getBitmap()!=null) change(blend(picture.getBitmap()));
+        if(drawable instanceof BitmapDrawable picture && picture.getBitmap()!=null) {
+            final Bitmap art=picture.getBitmap(); final int wanted=++request;
+            BLENDER.execute(() -> { if(wanted!=request) return; Bitmap next=blend(art); post(() -> { if(wanted==request) change(next); }); });
+        }
     }
     private void change(Bitmap next) {
-        if(fade!=null) fade.cancel(); previous=current; current=next; shown=0;
+        if(next==current) return; if(fade!=null) fade.cancel();
+        if(!fades) { current=next; previous=null; shown=1; invalidate(); return; }
+        previous=current; current=next; shown=0;
         fade=ValueAnimator.ofFloat(0,1); fade.setDuration(420); fade.addUpdateListener(a -> { shown=(Float)a.getAnimatedValue(); if(shown>=1) previous=null; invalidate(); }); fade.start();
     }
     @Override protected void onDetachedFromWindow() { if(fade!=null) { fade.cancel(); shown=1; previous=null; } super.onDetachedFromWindow(); }

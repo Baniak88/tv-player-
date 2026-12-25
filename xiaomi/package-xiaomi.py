@@ -11,7 +11,7 @@ import zipfile
 
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--apk', type=Path, default=root / 'tv/build/outputs/apk/debug/tv-debug.apk')
+parser.add_argument('--apk', type=Path, default=root / 'tv/build/outputs/apk/release/tv-release.apk')
 parser.add_argument('--output', type=Path, default=root / 'dist/OKTV-Xiaomi-TV-Box.zip')
 args = parser.parse_args()
 apk = args.apk.read_bytes()

@@ -1,0 +1,7 @@
+HSPLpl/tvplayer/**->**(**)**
+Lpl/tvplayer/**;
+HSPLandroidx/recyclerview/widget/**->**(**)**
+HSPLandroidx/media3/common/**->**(**)**
+HSPLandroidx/media3/datasource/**->**(**)**
+HSPLandroidx/media3/exoplayer/**->**(**)**
+HSPLandroidx/media3/extractor/**->**(**)**

@@ -486,7 +486,7 @@ public class PlayerActivity extends Activity {
             @Override public void onPlayerError(PlaybackException e) {
                 if(player!=current) return;
                 if(recovery!=null && recovery.handles(e)) return; // reconnecting silently; the picture comes back by itself
-                message.setText("Nie można odtworzyć materiału. Sprawdź internet, dostępność źródła lub kodeki urządzenia.\nKod: "+e.getErrorCodeName());
+                message.setText((StreamStart.unsupported(e)?StreamStart.explain(android.net.Uri.parse(url)):"Nie można odtworzyć materiału. Sprawdź internet, dostępność źródła lub kodeki urządzenia.")+"\nKod: "+e.getErrorCodeName());
                 retry.setText("Spróbuj ponownie");
                 error.setVisibility(View.VISIBLE);
                 if(onDemand && current.getPlayWhenReady() && httpStatus(e)==458) {

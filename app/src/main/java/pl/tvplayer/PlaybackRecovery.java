@@ -1,5 +1,6 @@
 package pl.tvplayer;
 
+import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 import androidx.media3.common.*;
@@ -59,6 +60,7 @@ final class PlaybackRecovery implements Player.Listener {
             case PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE:
             case PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS:
             case PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED:
+            case PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED: // an empty or text answer while the panel is busy
             case PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED:
             case PlaybackException.ERROR_CODE_DECODING_FAILED:
             case PlaybackException.ERROR_CODE_DECODER_INIT_FAILED:
@@ -72,11 +74,26 @@ final class PlaybackRecovery implements Player.Listener {
     }
     /** True when this error will be retried silently, so the screen should not show a failure yet. */
     boolean handles(PlaybackException error) {
-        return !closed && player.getPlayWhenReady() && attempts<MAX_ATTEMPTS && (live?recoverableLive(error):recoverable(error));
+        return !closed && player.getPlayWhenReady() && attempts<MAX_ATTEMPTS && retryable(error);
+    }
+    private boolean retryable(PlaybackException error) {
+        if(live) return recoverableLive(error);
+        if(!StreamStart.unsupported(error)) return recoverable(error);
+        // A film in an unknown format stays unknown; a playlist or a panel message in its place deserves two more tries.
+        Uri uri=address(); StreamStart.Kind kind=uri==null?StreamStart.Kind.UNKNOWN:StreamStart.kind(uri);
+        return attempts<2 && kind!=StreamStart.Kind.UNKNOWN && kind!=StreamStart.Kind.MEDIA;
+    }
+    private Uri address() { MediaItem item=player.getCurrentMediaItem(); return item==null || item.localConfiguration==null?null:item.localConfiguration.uri; }
+    /** After an unrecognised answer: forget its cached copy, and open the address as HLS when it turned out to be a playlist. */
+    private void discardAnswer(PlaybackException error) {
+        Uri uri=StreamStart.unsupported(error)?address():null; if(uri==null) return;
+        VodStreamBuffer.release(uri);
+        if(StreamStart.kind(uri)!=StreamStart.Kind.PLAYLIST) return;
+        player.setMediaItem(player.getCurrentMediaItem().buildUpon().setMimeType(MimeTypes.APPLICATION_M3U8).build(),player.getCurrentPosition());
     }
     @Override public void onPlayerError(PlaybackException error) {
         ui.removeCallbacks(stable);
-        if(live?recoverableLive(error):recoverable(error)) schedule();
+        if(retryable(error)) schedule();
     }
     @Override public void onPlaybackStateChanged(int state) {
         ui.removeCallbacks(stable); watch();
@@ -92,9 +109,10 @@ final class PlaybackRecovery implements Player.Listener {
         else if(player.getPlayerError()!=null) onPlayerError(player.getPlayerError());
         else if(live && player.getPlaybackState()==Player.STATE_ENDED) schedule();
     }
+    private String failure() { Uri uri=StreamStart.unsupported(player.getPlayerError())?address():null; return uri==null?"Nie udało się wznowić. Ponów odtwarzanie lub wybierz inny kanał.":StreamStart.explain(uri); }
     private void schedule() {
         if(closed || pending || !player.getPlayWhenReady()) return;
-        if(attempts>=MAX_ATTEMPTS) { notice.accept("Nie udało się wznowić. Ponów odtwarzanie lub wybierz inny kanał."); return; }
+        if(attempts>=MAX_ATTEMPTS) { notice.accept(failure()); return; }
         // A live stream the server simply closed is not a failure: reconnect at once; real errors back off 1 s, 2 s, 4 s…
         long delay=live && attempts==0 && player.getPlaybackState()==Player.STATE_ENDED?0:Math.min(8000,1000L<<attempts); attempts++; pending=true;
         retrying.run(); ui.postDelayed(retry,delay); // retries stay silent; only a final failure is shown
@@ -102,6 +120,7 @@ final class PlaybackRecovery implements Player.Listener {
     private void retry() {
         pending=false;
         if(closed || !player.getPlayWhenReady()) return;
+        discardAnswer(player.getPlayerError());
         // Rejoin live TV at the live edge; VOD keeps its current playback position.
         if(live) player.seekToDefaultPosition();
         player.prepare();
@@ -112,7 +131,7 @@ final class PlaybackRecovery implements Player.Listener {
      */
     void retryNow() {
         attempts=0; videoRestarts=0; ui.removeCallbacks(retry); pending=false;
-        long position=player.getCurrentPosition(); player.stop();
+        long position=player.getCurrentPosition(); PlaybackException failed=player.getPlayerError(); player.stop(); discardAnswer(failed);
         if(live) player.seekToDefaultPosition(); else player.seekTo(position);
         player.prepare(); player.play(); watch();
     }

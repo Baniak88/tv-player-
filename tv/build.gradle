@@ -8,8 +8,8 @@ android {
         applicationId 'pl.tvplayer.television'
         minSdk 25
         targetSdk 35
-        versionCode 35
-        versionName '2.3.0'
+        versionCode 36
+        versionName '2.3.1'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
     signingConfigs {
@@ -20,7 +20,12 @@ android {
             keyPassword 'android'
         }
     }
-    buildTypes { debug { signingConfig signingConfigs.preview } }
+    buildTypes {
+        debug { signingConfig signingConfigs.preview }
+        // The published build. Android runs debuggable apps without its main code optimisations, which a TV stick cannot afford.
+        // Same key as before, so it installs over earlier versions and keeps the account and favourites.
+        release { signingConfig signingConfigs.preview; debuggable false; minifyEnabled false }
+    }
     sourceSets {
         main {
             java.srcDirs = ['src/main/java', '../app/src/main/java']
@@ -31,6 +36,8 @@ android {
 }
 dependencies {
     implementation 'androidx.recyclerview:recyclerview:1.3.0'
+    // Installs baseline-prof.txt on sideloaded copies, so the system compiles the app ahead of time while the TV is idle.
+    implementation 'androidx.profileinstaller:profileinstaller:1.3.1'
     implementation 'com.google.zxing:core:3.5.3'
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'
     implementation 'androidx.media3:media3-exoplayer:1.5.1'

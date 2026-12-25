@@ -27,13 +27,15 @@ final class TvShelfView extends RecyclerView {
     private boolean mounting;
     /** Last focus-restore steps, read by instrumentation tests when a restore fails. */
     static final java.util.ArrayDeque<String> TRACE=new java.util.ArrayDeque<>();
-    static void trace(String line) { synchronized(TRACE) { TRACE.addLast(android.os.SystemClock.uptimeMillis()%100000+" "+line); while(TRACE.size()>160) TRACE.removeFirst(); } }
+    static void trace(String line) { if(!BuildConfig.DEBUG) return; synchronized(TRACE) { TRACE.addLast(android.os.SystemClock.uptimeMillis()%100000+" "+line); while(TRACE.size()>160) TRACE.removeFirst(); } }
     private Channel selectedChannel;
+    /** Poster cards are expensive to build: rows hand them on to each other instead of building new ones. */
+    private final RecycledViewPool cardPool=new RecycledViewPool();
     private final ShelfAdapter adapter=new ShelfAdapter();
     TvShelfView(Context context,Actions actions) {
         super(context); this.actions=actions;
         vertical=new LinearLayoutManager(context); setLayoutManager(vertical); setAdapter(adapter);
-        setItemAnimator(null); setHasFixedSize(false); setClipToPadding(false); setPadding(0,0,0,dp(12));
+        setItemAnimator(null); setItemViewCacheSize(4); cardPool.setMaxRecycledViews(0,24); setHasFixedSize(false); setClipToPadding(false); setPadding(0,0,0,dp(12));
         setDescendantFocusability(FOCUS_AFTER_DESCENDANTS); setFocusable(false);
     }
     private int dp(int n) { return Ui.dp(getContext(),n); }
@@ -81,7 +83,7 @@ final class TvShelfView extends RecyclerView {
             if(target<0) { mounting=false; return; }
             if(anchor!=null && attempt==0) row.layout.scrollToPositionWithOffset(anchor.categoryFirst(),anchor.categoryTop());
             ViewHolder card=row.cards.findViewHolderForAdapterPosition(target);
-            trace("mountFocus attempt="+attempt+" row="+rowIndex+" target="+target+" cards="+row.cards.getWidth()+"x"+row.cards.getHeight()+" attached="+row.cards.isAttachedToWindow()+" children="+row.cards.getChildCount()+" items="+(row.cards.getAdapter()==null?-1:row.cards.getAdapter().getItemCount())+" vis="+row.layout.findFirstVisibleItemPosition()+"-"+row.layout.findLastVisibleItemPosition()+" req="+row.cards.isLayoutRequested()+"/"+isLayoutRequested()+" rowTop="+row.itemView.getTop()+" suppressed="+row.cards.isLayoutSuppressed()+" computing="+row.cards.isComputingLayout()+" pending="+row.cards.hasPendingAdapterUpdates()+" kids="+childPositions(row.cards)+" shown="+isShown()+" card="+(card==null?"null":card.itemView.getWidth()+"x"+card.itemView.getHeight()+" vis="+card.itemView.isShown()+" focusable="+card.itemView.isFocusable())+" focus="+findFocus());
+            if(BuildConfig.DEBUG) trace("mountFocus attempt="+attempt+" row="+rowIndex+" target="+target+" cards="+row.cards.getWidth()+"x"+row.cards.getHeight()+" attached="+row.cards.isAttachedToWindow()+" children="+row.cards.getChildCount()+" items="+(row.cards.getAdapter()==null?-1:row.cards.getAdapter().getItemCount())+" vis="+row.layout.findFirstVisibleItemPosition()+"-"+row.layout.findLastVisibleItemPosition()+" req="+row.cards.isLayoutRequested()+"/"+isLayoutRequested()+" rowTop="+row.itemView.getTop()+" suppressed="+row.cards.isLayoutSuppressed()+" computing="+row.cards.isComputingLayout()+" pending="+row.cards.hasPendingAdapterUpdates()+" kids="+childPositions(row.cards)+" shown="+isShown()+" card="+(card==null?"null":card.itemView.getWidth()+"x"+card.itemView.getHeight()+" vis="+card.itemView.isShown()+" focusable="+card.itemView.isFocusable())+" focus="+findFocus());
             if(card==null || card.itemView.getWidth()==0) {
                 // Offset scrolling to the very last card can leave it unlaid when the row is narrower than the screen;
                 // alternate with a plain "make visible" scroll, which always lays the target out.
@@ -128,7 +130,7 @@ final class TvShelfView extends RecyclerView {
             title=text("",20,Ui.TEXT); title.setTypeface(null,Typeface.BOLD); title.setSingleLine(true); title.setEllipsize(android.text.TextUtils.TruncateAt.END); title.setPadding(dp(8),0,dp(8),0); header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
             more=text("Zobacz więcej",14,Ui.TV_GOLD); more.setTypeface(null,Typeface.BOLD); more.setPadding(dp(8),0,dp(12),0); more.setFocusable(false); header.addView(more);
             view.addView(header,new LinearLayout.LayoutParams(-1,-2));
-            cards=new RecyclerView(getContext()); layout=new LinearLayoutManager(getContext(),RecyclerView.HORIZONTAL,false); cards.setLayoutManager(layout); cards.setItemAnimator(null); cards.setClipToPadding(false); cards.setPadding(dp(8),dp(10),dp(8),dp(6)); cards.setFocusable(false);
+            cards=new RecyclerView(getContext()); layout=new LinearLayoutManager(getContext(),RecyclerView.HORIZONTAL,false); cards.setLayoutManager(layout); cards.setRecycledViewPool(cardPool); cards.setItemAnimator(null); cards.setClipToPadding(false); cards.setPadding(dp(8),dp(10),dp(8),dp(6)); cards.setFocusable(false);
             view.addView(cards,new LinearLayout.LayoutParams(-1,cardsHeight()));
         }
     }
@@ -175,13 +177,14 @@ final class TvShelfView extends RecyclerView {
             row.header.setVisibility(shortcuts?GONE:VISIBLE); row.more.setOnClickListener(v -> actions.more(shelf)); row.more.setVisibility(shelf.more()?VISIBLE:GONE); ((LinearLayout)row.itemView).setGravity(shortcuts?Gravity.CENTER_HORIZONTAL:Gravity.START);
             row.itemView.setPadding(0,dp(shortcuts?0:6),0,0);
             row.cards.setClipChildren(false); ((ViewGroup)row.itemView).setClipChildren(false); row.cards.setPadding(dp(shortcuts?0:8),dp(shortcuts?8:10),dp(shortcuts?0:8),dp(6)); row.cards.getLayoutParams().width=-1; row.cards.getLayoutParams().height=shortcuts?tileHeight()+dp(14):cardsHeight(); row.cards.requestLayout();
-            row.cards.setAdapter(new CardAdapter(shelf,position-1,shortcuts)); row.layout.scrollToPositionWithOffset(rowPositions.getOrDefault(shelf.key(),0),0);
+            row.cards.swapAdapter(new CardAdapter(shelf,position-1,shortcuts),true); row.layout.scrollToPositionWithOffset(rowPositions.getOrDefault(shelf.key(),0),0);
         }
     }
     private final class CardAdapter extends RecyclerView.Adapter<Card> {
         final TvShelfCatalog.Shelf shelf; final int rowIndex; final boolean shortcuts;
         CardAdapter(TvShelfCatalog.Shelf shelf,int rowIndex,boolean shortcuts) { this.shelf=shelf; this.rowIndex=rowIndex; this.shortcuts=shortcuts; }
         @Override public int getItemCount() { return shelf.channels().size()+(shelf.more()?1:0); }
+        @Override public int getItemViewType(int position) { return shortcuts?1:0; }
         @Override public Card onCreateViewHolder(ViewGroup parent,int type) { return new Card(new LinearLayout(getContext())); }
         @Override public void onBindViewHolder(Card card,int position) {
             Channel channel=position<shelf.channels().size()?shelf.channels().get(position):null;
@@ -190,6 +193,8 @@ final class TvShelfView extends RecyclerView {
             card.stage.setVisibility(tile?GONE:VISIBLE); card.title.setVisibility(tile?GONE:VISIBLE); card.tileBox.setVisibility(tile?VISIBLE:GONE);
             for(View sheet:card.stack) sheet.setVisibility(folder?VISIBLE:GONE); card.badge.setVisibility(folder?VISIBLE:GONE);
             ImageLoader.get(getContext()).load(tile || channel==null?"":channel.logo(),card.image,dp(132),dp(180));
+            // A reused card may still carry the focus zoom of the title it showed before.
+            View zoomed=shortcuts?card.view:card.stage; zoomed.animate().cancel(); float rest=card.view.isFocused()?(shortcuts?1.03f:1.06f):1f; zoomed.setScaleX(rest); zoomed.setScaleY(rest);
             if(tile) {
                 boolean upright=false; int icon=dp(upright?46:compact()?48:58);
                 card.view.setBackground(tileBackground()); card.view.setPadding(dp(upright?6:16),0,dp(upright?6:14),0);
