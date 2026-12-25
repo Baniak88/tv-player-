@@ -9,7 +9,8 @@ import static org.junit.Assert.*;
 
 @RunWith(AndroidJUnit4.class)
 public class PlaybackBandwidthTest {
-    @Test public void watchingDefersBulkEpgButExplicitGuideAndCacheStillWork() throws Exception {
+    /** During playback a feed with no programme is fetched once (otherwise TV rows never get EPG); it is then served from the cache. */
+    @Test public void watchingFetchesMissingFeedOnceThenUsesCache() throws Exception {
         try(MockWebServer server=new MockWebServer()) {
             long now=System.currentTimeMillis()/1000;
             java.time.format.DateTimeFormatter time=java.time.format.DateTimeFormatter.ofPattern("yyyyMMddHHmmss Z").withZone(java.time.ZoneOffset.UTC);
@@ -20,7 +21,7 @@ public class PlaybackBandwidthTest {
             XmltvStore store=new XmltvStore(InstrumentationRegistry.getInstrumentation().getTargetContext());
             try {
                 store.pauseBackground(true);
-                assertTrue(store.load(channel,url).isEmpty()); assertEquals(0,server.getRequestCount());
+                assertEquals("Test programu",store.load(channel,url).get(0).title()); assertEquals(1,server.getRequestCount());
                 assertEquals("Test programu",store.load(channel,url,true).get(0).title()); assertEquals(1,server.getRequestCount());
                 assertEquals(1,store.load(channel,url).size()); assertEquals(1,server.getRequestCount());
                 store.pauseBackground(false);

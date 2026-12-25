@@ -34,6 +34,10 @@ adb -s ADRES_IP_TV:5555 install -r OKTV-Player-TV-2.2.3.apk
 
 Pilot: strzałki i OK wybierają pozycję. Menu lub przytrzymanie OK otwiera opcje pozycji, w tym EPG i ulubione. Wstecz wraca. Odtwarzacz pozostaje poziomy i reaguje na przyciski multimedialne. TV pobiera się jako pierwsze; duże katalogi filmów i seriali dopiero po wybraniu sekcji. Wersja TV ma osobną, szyfrowaną bibliotekę, niezależną od aplikacji telefonu.
 
+## Xiaomi TV Box S (3. generacja, Google TV / Android 14)
+
+Ten sam APK co na Fire Sticku, z osobnym instalatorem obsługującym Debugowanie bezprzewodowe Androida 14. Pobierz `OKTV-Xiaomi-TV-Box.zip` i skorzystaj z [instrukcji Xiaomi](xiaomi/README.md). Bez terminala: skopiuj APK na pendrive i zainstaluj menedżerem plików na boxie (opis w tej samej instrukcji, punkt 3).
+
 ## Samsung Tizen — w tym telewizory z 2024 r.
 
 Samsung Tizen nie instaluje APK. Osobna aplikacja jest w katalogu `samsung/`. Korzysta z Samsung AVPlay i pilota. Obsługuje Xtream/M3U, TV, filmy, seriale i odcinki, bukiety dostawcy, sortowanie, wyszukiwanie, ulubione oraz EPG z API konta. Docelowy rocznik to 2024; minimalna wersja pakietu to Tizen 4.0.

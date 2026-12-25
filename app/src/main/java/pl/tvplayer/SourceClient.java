@@ -45,7 +45,7 @@ public final class SourceClient {
     private <T> T request(OkHttpClient http,HttpUrl url,ReaderTask<T> task,long budgetNanos) throws IOException {
         long budget=budgetNanos>0?budgetNanos:TimeUnit.MILLISECONDS.toNanos(http.callTimeoutMillis());
         long deadline=System.nanoTime()+budget;
-        String agent=agent(url); boolean retried=false;
+        String agent=agent(url); int retries=0;
         while(true) {
             long remaining=deadline-System.nanoTime();
             if(remaining<=0) throw new java.net.SocketTimeoutException("Upłynął czas pobierania danych.");
@@ -61,13 +61,16 @@ public final class SourceClient {
                 if(agent.equals(PLAYER_AGENT)) preferPlayerAgent(url);
                 try(Reader reader=response.body().charStream()) { return task.read(reader); }
             } catch(IOException failure) {
-                if(retried || Thread.currentThread().isInterrupted()
+                // Slow panels often time out once or twice while generating a large list: retry those a few times.
+                boolean slow=failure instanceof java.net.SocketTimeoutException || failure instanceof java.net.ConnectException
+                    || failure instanceof InterruptedIOException && "timeout".equals(failure.getMessage());
+                if(retries>=(slow?3:1) || Thread.currentThread().isInterrupted()
                     || failure instanceof HttpFailure && (!transientStatus(((HttpFailure)failure).code) || !((HttpFailure)failure).retrySoon)
                     || failure instanceof javax.net.ssl.SSLException
                     || failure instanceof com.google.gson.stream.MalformedJsonException
                     || deadline-System.nanoTime()<TimeUnit.SECONDS.toNanos(1)) throw failure;
-                retried=true;
-                try { Thread.sleep(1000); } catch(InterruptedException interrupted) {
+                retries++;
+                try { Thread.sleep(1000L*retries); } catch(InterruptedException interrupted) {
                     Thread.currentThread().interrupt(); throw new InterruptedIOException("Pobieranie anulowane.");
                 }
             }
@@ -89,6 +92,29 @@ public final class SourceClient {
         long remaining=deadline-System.nanoTime(); if(remaining<=0) throw new java.net.SocketTimeoutException("Upłynął czas uzupełniania kategorii TV.");
         List<Channel> authoritative=request(guideClient,api(panel,user,pass,"get_live_streams"),reader -> readStreams(reader,panel,user,pass,categories),remaining);
         return missingGroups(current,authoritative);
+    }
+    /**
+     * Live channels of a panel-generated M3U, completed with categories the playlist left out and ranked in the panel's
+     * category order (as the provider arranges its bouquets). Empty when the saved order and content are already right.
+     */
+    List<Channel> liveInProviderOrder(String url,List<Channel> current) throws IOException {
+        HttpUrl playlist=validate(url); String user=playlist.queryParameter("username"),pass=playlist.queryParameter("password");
+        if(user==null || pass==null || user.isEmpty() || pass.isEmpty() || playlist.pathSize()==0 || !playlist.pathSegments().get(playlist.pathSize()-1).equalsIgnoreCase("get.php")) return Collections.emptyList();
+        HttpUrl panel=playlist.newBuilder().query(null).fragment(null).removePathSegment(playlist.pathSize()-1).build();
+        long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(18);
+        Map<String,String> categories=request(guideClient,api(panel,user,pass,"get_live_categories"),SourceClient::readCategories,deadline-System.nanoTime());
+        if(categories.isEmpty()) return Collections.emptyList();
+        Set<String> known=new HashSet<>(); for(Channel channel:current) known.add(TitleSearch.normalize(channel.group()));
+        List<Channel> all=new ArrayList<>(current);
+        if(!categories.values().stream().allMatch(name -> known.contains(TitleSearch.normalize(name)))) {
+            long remaining=deadline-System.nanoTime(); if(remaining<=0) throw new java.net.SocketTimeoutException("Upłynął czas uzupełniania kategorii TV.");
+            List<Channel> authoritative=request(guideClient,api(panel,user,pass,"get_live_streams"),reader -> readStreams(reader,panel,user,pass,categories),remaining);
+            all.addAll(missingGroups(current,authoritative));
+        }
+        List<Channel> ranked=BouquetOrder.applyRanks(all,categories);
+        boolean changed=ranked.size()!=current.size();
+        for(int i=0;!changed && i<current.size();i++) changed=ranked.get(i).bouquetOrder()!=current.get(i).bouquetOrder();
+        return changed?ranked:Collections.emptyList();
     }
     static List<Channel> missingGroups(List<Channel> current,List<Channel> authoritative) {
         Set<String> known=new HashSet<>(),urls=new HashSet<>(); for(Channel channel:current) { known.add(TitleSearch.normalize(channel.group())); urls.add(channel.url()); }
@@ -196,31 +222,47 @@ public final class SourceClient {
     public List<Channel> xtream(String server, String user, String pass) throws Exception {
         return xtream(server, user, pass, step -> { });
     }
+    /** Waits for a parallel request and rethrows its own failure, so messages stay the same as for sequential loading. */
+    private static <T> T join(java.util.concurrent.Future<T> task) throws Exception {
+        try { return task.get(); }
+        catch(java.util.concurrent.ExecutionException e) { Throwable cause=e.getCause(); if(cause instanceof Exception) throw (Exception)cause; throw new IOException("Nie można wczytać źródła.",cause); }
+        catch(InterruptedException e) { Thread.currentThread().interrupt(); throw new InterruptedIOException("Pobieranie anulowane."); }
+    }
+    private static void checkLogin(JsonObject root) throws IOException {
+        JsonObject auth=root.has("user_info") && root.get("user_info").isJsonObject()?root.getAsJsonObject("user_info"):null;
+        if(auth==null || !"1".equals(field(auth,"auth","")) || (auth.has("status") && !"Active".equalsIgnoreCase(field(auth,"status",""))))
+            throw new IOException("Logowanie odrzucone. Sprawdź dane i ważność konta.");
+    }
+    private static String serverZone(JsonObject root) {
+        return root.has("server_info") && root.get("server_info").isJsonObject()?field(root.getAsJsonObject("server_info"),"timezone","UTC"):"UTC";
+    }
     public List<Channel> xtream(String server, String user, String pass, java.util.function.Consumer<String> progress) throws Exception {
         progress.accept("Logowanie do serwera…");
         HttpUrl raw = validate(server);
-        HttpUrl base = raw.newBuilder().query(null).fragment(null).build();
-        if (!base.encodedPath().endsWith("/")) base = base.newBuilder().addPathSegment("").build();
-        JsonObject root = get(api(base, user, pass, null), reader -> JsonParser.parseReader(reader).getAsJsonObject());
-        JsonObject auth = root.has("user_info") && root.get("user_info").isJsonObject() ? root.getAsJsonObject("user_info") : null;
-        if (auth == null || !auth.has("auth") || !"1".equals(auth.get("auth").getAsString())
-                || (auth.has("status") && !"Active".equalsIgnoreCase(auth.get("status").getAsString())))
-            throw new IOException("Logowanie odrzucone. Sprawdź dane i ważność konta.");
-        progress.accept("Pobieranie kanałów TV…");
-        Map<String, String> categories = get(api(base, user, pass, "get_live_categories"), SourceClient::readCategories);
-        final HttpUrl streamBase = base;
-        List<Channel> all = get(api(base, user, pass, "get_live_streams"), reader -> readStreams(reader, streamBase, user, pass, categories));
-        String timezone="UTC";
-        if(root.has("server_info") && root.get("server_info").isJsonObject())
-            timezone=Guide.field(root.getAsJsonObject("server_info"),"timezone","UTC");
-        for(int i=0;i<all.size();i++) { Channel c=all.get(i); all.set(i,c.withTimezone(timezone)); }
-        progress.accept("Kanały TV: "+all.size()+". Pobieranie filmów…");
-        Map<String,String> movieCategories = get(api(base,user,pass,"get_vod_categories"),SourceClient::readCategories);
-        all.addAll(get(api(base,user,pass,"get_vod_streams"),reader -> readCatalog(reader,streamBase,user,pass,movieCategories,"movie")));
-        progress.accept("Pozycje: "+all.size()+". Pobieranie seriali…");
-        Map<String,String> seriesCategories = get(api(base,user,pass,"get_series_categories"),SourceClient::readCategories);
-        all.addAll(get(api(base,user,pass,"get_series"),reader -> readCatalog(reader,streamBase,user,pass,seriesCategories,"series")));
-        return all;
+        HttpUrl parsed = raw.newBuilder().query(null).fragment(null).build();
+        if (!parsed.encodedPath().endsWith("/")) parsed = parsed.newBuilder().addPathSegment("").build();
+        final HttpUrl base=parsed;
+        // Login, the three bouquet lists and then the three catalogues are fetched in parallel instead of seven round-trips in a row.
+        java.util.concurrent.ExecutorService pool=java.util.concurrent.Executors.newFixedThreadPool(4);
+        try {
+            java.util.concurrent.Future<JsonObject> login=pool.submit(() -> get(api(base,user,pass,null),reader -> JsonParser.parseReader(reader).getAsJsonObject()));
+            java.util.concurrent.Future<Map<String,String>> liveCategories=pool.submit(() -> get(api(base,user,pass,"get_live_categories"),SourceClient::readCategories));
+            java.util.concurrent.Future<Map<String,String>> movieCategories=pool.submit(() -> get(api(base,user,pass,"get_vod_categories"),SourceClient::readCategories));
+            java.util.concurrent.Future<Map<String,String>> seriesCategories=pool.submit(() -> get(api(base,user,pass,"get_series_categories"),SourceClient::readCategories));
+            JsonObject root=join(login); checkLogin(root);
+            progress.accept("Pobieranie kanałów TV, filmów i seriali…");
+            java.util.concurrent.Future<List<Channel>> live=pool.submit(() -> { Map<String,String> categories=join(liveCategories); return get(api(base,user,pass,"get_live_streams"),reader -> readStreams(reader,base,user,pass,categories)); });
+            java.util.concurrent.Future<List<Channel>> movies=pool.submit(() -> { Map<String,String> categories=join(movieCategories); return get(api(base,user,pass,"get_vod_streams"),reader -> readCatalog(reader,base,user,pass,categories,"movie")); });
+            java.util.concurrent.Future<List<Channel>> series=pool.submit(() -> { Map<String,String> categories=join(seriesCategories); return get(api(base,user,pass,"get_series"),reader -> readCatalog(reader,base,user,pass,categories,"series")); });
+            List<Channel> all=new ArrayList<>(join(live));
+            String timezone=serverZone(root);
+            for(int i=0;i<all.size();i++) all.set(i,all.get(i).withTimezone(timezone));
+            progress.accept("Kanały TV: "+all.size()+". Pobieranie filmów…");
+            all.addAll(join(movies));
+            progress.accept("Pozycje: "+all.size()+". Pobieranie seriali…");
+            all.addAll(join(series));
+            return all;
+        } finally { pool.shutdownNow(); }
     }
     /** TV loads live TV first, and fetches the larger VOD catalogs only when selected. */
     public List<Channel> xtreamSection(String server,String user,String pass,String section,java.util.function.Consumer<String> progress) throws Exception {
@@ -228,18 +270,22 @@ public final class SourceClient {
         HttpUrl base=validate(server).newBuilder().query(null).fragment(null).build();
         if(!base.encodedPath().endsWith("/")) base=base.newBuilder().addPathSegment("").build();
         progress.accept("Sprawdzanie konta…");
-        JsonObject root=get(api(base,user,pass,null),reader -> JsonParser.parseReader(reader).getAsJsonObject());
-        JsonObject auth=root.has("user_info") && root.get("user_info").isJsonObject()?root.getAsJsonObject("user_info"):null;
-        if(auth==null || !"1".equals(field(auth,"auth","")) || (auth.has("status") && !"Active".equalsIgnoreCase(field(auth,"status","")))) throw new IOException("Logowanie odrzucone. Sprawdź dane i ważność konta.");
         String prefix=section.equals("tv")?"live":section.equals("movie")?"vod":"series";
-        progress.accept("Pobieranie bukietów…");
-        Map<String,String> categories=get(api(base,user,pass,"get_"+prefix+"_categories"),SourceClient::readCategories);
-        progress.accept("Pobieranie katalogu…");
         final HttpUrl address=base;
-        List<Channel> items=get(api(base,user,pass,section.equals("series")?"get_series":"get_"+prefix+"_streams"),reader -> readCatalog(reader,address,user,pass,categories,section));
-        String zone=root.has("server_info") && root.get("server_info").isJsonObject()?field(root.getAsJsonObject("server_info"),"timezone","UTC"):"UTC";
-        if(section.equals("tv")) for(int i=0;i<items.size();i++) items.set(i,items.get(i).withTimezone(zone));
-        return items;
+        // The account check and the bouquet list are independent: request both at once.
+        java.util.concurrent.ExecutorService pool=java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            java.util.concurrent.Future<JsonObject> login=pool.submit(() -> get(api(address,user,pass,null),reader -> JsonParser.parseReader(reader).getAsJsonObject()));
+            java.util.concurrent.Future<Map<String,String>> bouquets=pool.submit(() -> get(api(address,user,pass,"get_"+prefix+"_categories"),SourceClient::readCategories));
+            JsonObject root=join(login); checkLogin(root);
+            progress.accept("Pobieranie bukietów…");
+            Map<String,String> categories=join(bouquets);
+            progress.accept("Pobieranie katalogu…");
+            List<Channel> items=get(api(address,user,pass,section.equals("series")?"get_series":"get_"+prefix+"_streams"),reader -> readCatalog(reader,address,user,pass,categories,section));
+            String zone=serverZone(root);
+            if(section.equals("tv")) for(int i=0;i<items.size();i++) items.set(i,items.get(i).withTimezone(zone));
+            return items;
+        } finally { pool.shutdownNow(); }
     }
     static HttpUrl accountEndpoint(Channel c) throws IOException {
         if(!c.guideUrl().isEmpty() && !c.guideUrl().startsWith("xmltv:")) return validate(c.guideUrl());

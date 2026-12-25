@@ -18,7 +18,11 @@ final class PlaybackAudio {
                 // Without Context, capabilities stay explicitly PCM instead of following an HDMI broadcast.
                 return pcm?new DefaultAudioSink.Builder().setAudioCapabilities(AudioCapabilities.DEFAULT_AUDIO_CAPABILITIES).setAudioProcessors(new AudioProcessor[]{mixer()}).build():super.buildAudioSink(ctx,floatOutput,playbackParams);
             }
-        }.setEnableDecoderFallback(true);
+        }.setEnableDecoderFallback(true)
+            // FFmpeg decodes audio the device has no decoder for (Dolby AC-3/E-AC-3, MP2, DTS) instead of playing silence.
+            // Fallback only: platform decoders stay first (AAC in TS needs them), and in PCM mode Dolby is not passed
+            // through, so the FFmpeg renderer picks it up and outputs plain stereo.
+            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON);
     }
     static ChannelMixingAudioProcessor mixer() {
         ChannelMixingAudioProcessor mixer=new ChannelMixingAudioProcessor();
@@ -47,9 +51,13 @@ final class PlaybackAudio {
             audio=true; supported|=group.isTrackSupported(i);
             if(group.isTrackSelected(i)) {
                 Format f=group.getTrackFormat(i); String codec=f.sampleMimeType==null?"Audio":f.sampleMimeType.replace("audio/","").toUpperCase(java.util.Locale.ROOT);
-                return codec+(f.language==null?"":" · "+f.language)+(f.channelCount>0?" · "+f.channelCount+" kanały":"");
+                return codec+(f.language==null?"":" · "+f.language)+(f.channelCount>0?" · "+channelLayout(f.channelCount):"");
             }
         }
         return audio?(supported?"Audio: brak wybranej ścieżki":"Audio: kodek nieobsługiwany przez urządzenie"):"Audio: oczekiwanie na ścieżkę";
+    }
+    /** "mono", "stereo", "5.1" instead of "1 kanały". */
+    static String channelLayout(int channels) {
+        switch(channels) { case 1: return "mono"; case 2: return "stereo"; case 6: return "5.1"; case 8: return "7.1"; default: return Ui.counted(channels,"kanał","kanały","kanałów"); }
     }
 }

@@ -19,7 +19,8 @@ public final class GuideRepository {
     private final ExecutorService streamReaders=Executors.newFixedThreadPool(2);
     private final Map<String,Entry> streams=new LinkedHashMap<>();
     private final Map<String,Integer> observing=new HashMap<>();
-    private final ExecutorService network=Executors.newFixedThreadPool(3);
+    private final ExecutorService network=Executors.newFixedThreadPool(4);
+    private final Set<Runnable> listeners=new java.util.concurrent.CopyOnWriteArraySet<>();
     private final ExecutorService interactive=Executors.newFixedThreadPool(2);
     private final MetadataCache disk;
     private record Schedule(List<Guide.Program> programs,String source,long saved) {}
@@ -28,7 +29,14 @@ public final class GuideRepository {
     private final Handler ui=new Handler(Looper.getMainLooper());
     private final Map<String,Entry> cache=new LinkedHashMap<>();
     private final Map<String,List<Consumer<Data>>> pending=new HashMap<>();
-    private GuideRepository(Context context) { this.context=context.getApplicationContext(); xml=new XmltvStore(context); streamStore=new StreamGuideStore(context); disk=new MetadataCache(context,"epg-v1",200); }
+    private GuideRepository(Context context) { this.context=context.getApplicationContext(); xml=new XmltvStore(context); streamStore=new StreamGuideStore(context); disk=new MetadataCache(context,"epg-v1",200); xml.onUpdated(this::feedUpdated); }
+    /** Screens re-request visible rows after a shared XMLTV feed has been stored, instead of waiting for a scroll. */
+    void addListener(Runnable listener) { listeners.add(listener); }
+    void removeListener(Runnable listener) { listeners.remove(listener); }
+    private void feedUpdated() {
+        invalidateFailures();
+        ui.post(() -> { for(Runnable listener:listeners) listener.run(); });
+    }
     private String key(Channel channel,boolean full) { return channel.url()+"|"+channel.epgId()+"|"+channel.guideUrl()+"|"+full; }
     synchronized Data peek(Channel channel,boolean full) {
         Data stream=streamData(channel); if(stream!=null) return stream;
@@ -149,12 +157,13 @@ public final class GuideRepository {
             if(failure.isEmpty()) failure="• API Xtream"+api+": serwer odpowiedział, ale bez aktualnego programu dla tego kanału.";
         }
         stream=streamData(channel); if(stream!=null) return stream;
-        if(!full && (PlaybackSettings.weakInternet(context) || isObservingAny())) {
+        // Only the weak-connection option holds back bulk feeds; with a live preview always playing on TV this used to leave every row without EPG.
+        if(!full && PlaybackSettings.weakInternet(context)) {
             try { okhttp3.HttpUrl own=EpgSettings.custom(context); if(own!=null) { List<Guide.Program> stored=xml.cached(channel,own); if(usable(stored)) return persist(diskKey,stored,"XMLTV"); } }
             catch(RuntimeException ignored) {}
             try { okhttp3.HttpUrl known=Guide.xmltv(channel); if(known!=null) { List<Guide.Program> stored=xml.cached(channel,known); if(usable(stored)) return persist(diskKey,stored,"XMLTV"); } }
             catch(java.io.IOException | IllegalArgumentException ignored) {}
-            return new Data(Collections.emptyList(),"Ochrona odtwarzania","Dotknij EPG, aby pobrać pełny program TV.");
+            return new Data(Collections.emptyList(),"Oszczędzanie łącza","Dotknij EPG, aby pobrać pełny program TV.");
         }
         LinkedHashSet<okhttp3.HttpUrl> feeds=new LinkedHashSet<>();
         okhttp3.HttpUrl own=EpgSettings.custom(context); if(own!=null) feeds.add(own);
