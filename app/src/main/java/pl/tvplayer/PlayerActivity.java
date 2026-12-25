@@ -272,13 +272,13 @@ public class PlayerActivity extends Activity {
     private void showOptions() {
         List<String> labels=new ArrayList<>(Arrays.asList("Ścieżka audio","Napisy","Odtwórz od początku","Obraz w obrazie (PiP)"));
         // First and easiest to reach: reopen the channel when the picture or sound misbehaves, without leaving it.
-        final int shift=onDemand?0:1; if(!onDemand) labels.add(0,"Odśwież obraz");
+        final int shift=onDemand?0:2; if(!onDemand) { labels.add(0,"Odśwież obraz"); labels.add(1,"Informacje o odtwarzaniu"); }
         if(!onDemand) { labels.add("Program TV i archiwum"); labels.add(RecordingService.active?"Zatrzymaj nagrywanie":"Nagraj kanał do pliku"); }
         labels.add("Cofnij o 30 sekund");
         if(adjustments!=null) labels.add("Głośność i jasność");
         labels.add("Połączenie internetowe");
         if(television) labels.add("Zgodność dźwięku");
-        labels.add("Informacje o odtwarzaniu");
+        if(onDemand) labels.add("Informacje o odtwarzaniu");
         android.content.DialogInterface.OnClickListener choose=(d,index) -> {
             if(labels.get(index).equals("Odśwież obraz")) { reloadPlayback(); return; }
             final int i=index-shift;
@@ -377,12 +377,12 @@ public class PlayerActivity extends Activity {
         switch(label) {
             case "Odśwież obraz": return "↻"; case "Ścieżka audio": return "♪"; case "Napisy": return "CC"; case "Odtwórz od początku": return "⟲"; case "Obraz w obrazie (PiP)": return "▣";
             case "Program TV i archiwum": return "☰"; case "Nagraj kanał do pliku": return "●"; case "Zatrzymaj nagrywanie": return "■";
-            case "Cofnij o 30 sekund": return "30"; case "Głośność i jasność": return "☀"; case "Połączenie internetowe": return "⇅"; default: return "•";
+            case "Cofnij o 30 sekund": return "30"; case "Głośność i jasność": return "☀"; case "Połączenie internetowe": return "⇅"; case "Informacje o odtwarzaniu": return "i"; default: return "•";
         }
     }
     private String optionHint(String label) {
         switch(label) {
-            case "Odśwież obraz": return "Gdy obraz stanie lub dźwięk się rozjedzie"; case "Ścieżka audio": return "Język i lektor"; case "Napisy": return "Włącz, wyłącz lub zmień język";
+            case "Informacje o odtwarzaniu": return "Pomiary: klatki, bufor, prędkość"; case "Odśwież obraz": return "Gdy obraz stanie lub dźwięk się rozjedzie"; case "Ścieżka audio": return "Język i lektor"; case "Napisy": return "Włącz, wyłącz lub zmień język";
             case "Odtwórz od początku": return onDemand?"Zacznij od pierwszej minuty":"Program TV i powtórki";
             case "Obraz w obrazie (PiP)": return "Oglądaj w małym oknie"; case "Program TV i archiwum": return "EPG i oglądanie od początku";
             case "Głośność i jasność": return "Suwaki dla tego odtwarzania"; case "Połączenie internetowe": return PlaybackSettings.weakInternet(this)?"Teraz: słabszy internet":"Teraz: standard";

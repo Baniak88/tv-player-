@@ -50,6 +50,11 @@ final class TvTestUi {
         for(int i=0;i<root.getChildCount();i++) { AccessibilityNodeInfo child=root.getChild(i); if(child==null) continue; AccessibilityNodeInfo found=exactNode(child,text); child.recycle(); if(found!=null) return found; }
         return null;
     }
+    /** Walks down a list with the remote until the row is on screen, as a viewer would. */
+    static void reveal(String text) throws Exception {
+        long until=android.os.SystemClock.uptimeMillis()+3000; while(node(text)==null && android.os.SystemClock.uptimeMillis()<until) Thread.sleep(100);
+        for(int i=0;i<14 && node(text)==null;i++) { instrument().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_DOWN); instrument().waitForIdleSync(); Thread.sleep(150); }
+    }
     static void click(String text) throws Exception {
         try { waitFor("Missing option: "+text,() -> node(text)!=null); }
         catch(AssertionError failure) {

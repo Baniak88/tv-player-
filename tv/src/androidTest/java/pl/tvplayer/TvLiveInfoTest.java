@@ -70,7 +70,7 @@ public class TvLiveInfoTest {
         sample.putShort((short)0).putShort((short)0).putShort((short)10000).putShort((short)0).putShort((short)0).putShort((short)0).flip(); mixer.queueInput(sample);
         java.nio.ByteBuffer stereo=mixer.getOutput().order(java.nio.ByteOrder.nativeOrder()); assertEquals(4,stereo.remaining()); short left=stereo.getShort(),right=stereo.getShort(); assertTrue("Downmix lost centre-channel dialogue",left>1000); assertEquals(left,right); mixer.reset();
         start(false); ExoPlayer before=player(); check("Video not ready",() -> before.getPlaybackState()==Player.STATE_READY); instrument().runOnMainSync(() -> { before.pause(); before.seekTo(5000); });
-        key(KeyEvent.KEYCODE_MENU); click("Zgodność dźwięku"); click("Stereo PCM · gdy brak dźwięku");
+        key(KeyEvent.KEYCODE_MENU); reveal("Zgodność dźwięku"); click("Zgodność dźwięku"); click("Stereo PCM · gdy brak dźwięku");
         ExoPlayer current=player(); assertNotSame(before,current); assertTrue(PlaybackAudio.pcm(context()));
         check("PCM change lost paused position",() -> !current.getPlayWhenReady() && Math.abs(current.getCurrentPosition()-5000)<500);
         instrument().runOnMainSync(current::play);
