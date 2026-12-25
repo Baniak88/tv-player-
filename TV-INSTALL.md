@@ -42,7 +42,7 @@ Ten sam APK co na Fire Sticku, z osobnym instalatorem obsługującym Debugowanie
 
 Samsung Tizen nie instaluje APK. Osobna aplikacja jest w katalogu `samsung/`. Korzysta z Samsung AVPlay i pilota. Obsługuje Xtream/M3U, TV, filmy, seriale i odcinki, bukiety dostawcy, sortowanie, wyszukiwanie, ulubione oraz EPG z API konta. Docelowy rocznik to 2024; minimalna wersja pakietu to Tizen 4.0.
 
-**TV-Player-Samsung-0.9.0-unsigned.wgt jest niepodpisanym pakietem deweloperskim. Nie jest jeszcze gotowy do instalacji na TV.** Potrzebny jest profil certyfikatu Samsung z certyfikatem autora i dystrybutora dopuszczającym konkretny telewizor. W czasie przygotowania nie były dostępne certyfikaty ani DUID użytkownika. Nie należy zmieniać nazwy APK lub źródłowego ZIP na WGT.
+**TV-Player-Samsung-2.3.0-unsigned.wgt jest niepodpisanym pakietem deweloperskim. Nie jest jeszcze gotowy do instalacji na TV.** Potrzebny jest profil certyfikatu Samsung z certyfikatem autora i dystrybutora dopuszczającym konkretny telewizor. W czasie przygotowania nie były dostępne certyfikaty ani DUID użytkownika. Nie należy zmieniać nazwy APK lub źródłowego ZIP na WGT.
 
 ### Podpisanie i instalacja z komputera
 
@@ -56,7 +56,7 @@ Samsung Tizen nie instaluje APK. Osobna aplikacja jest w katalogu `samsung/`. Ko
 bash scripts/install-samsung.sh NAZWA_PROFILU_SAMSUNG NAZWA_URZADZENIA
 ```
 
-Skrypt buduje projekt, podpisuje go lokalnym profilem, sprawdza obecność obu podpisów i uruchamia instalację przez Tizen CLI. Kopia podpisanego pakietu trafia do `dist/TV-Player-Samsung-0.9.0-signed.wgt`. Certyfikaty i ich hasła pozostają na komputerze użytkownika. Skrypt nie publikuje aplikacji w sklepie Samsunga.
+Skrypt buduje projekt, podpisuje go lokalnym profilem, sprawdza obecność obu podpisów i uruchamia instalację przez Tizen CLI. Kopia podpisanego pakietu trafia do `dist/TV-Player-Samsung-2.3.0-signed.wgt`. Certyfikaty i ich hasła pozostają na komputerze użytkownika. Skrypt nie publikuje aplikacji w sklepie Samsunga.
 
 Alternatywnie zaimportuj katalog `samsung` w Tizen Studio, wybierz profil certyfikatu Samsung i uruchom projekt jako Tizen Web Application na podłączonym TV.
 
