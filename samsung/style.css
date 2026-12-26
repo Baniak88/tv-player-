@@ -136,6 +136,16 @@ footer{height:52px;flex-shrink:0;display:flex;align-items:center;justify-content
 .player-actions button:focus{background:#fff;color:#101517}
 #subtitle{position:absolute;bottom:250px;left:10%;right:10%;text-align:center;font-size:40px;color:#fff;text-shadow:2px 2px 4px #000,0 0 8px #000;z-index:3}
 
+/* Settings and phone pairing */
+#dialog .menu-item small{display:block;margin-top:4px}
+#dialog.settings .menu-item{margin-top:9px;padding:10px 24px;min-height:56px}
+.pairing{display:flex;align-items:center}
+.pairing p{margin:10px 0}
+.pairing .qr{width:330px;height:330px;margin-right:36px;flex-shrink:0;border-radius:18px;image-rendering:pixelated}
+.pairing-url{font-size:28px;word-break:break-all}
+.pairing-code{font-size:54px;letter-spacing:10px;color:#ffc21a}
+#html-player.fill{object-fit:fill}
+
 /* 1280-wide panels and browsers */
 @media(max-width:1400px){
   body{font-size:17px}h1{font-size:35px}h2{font-size:23px}small{font-size:14px}
@@ -163,4 +173,6 @@ footer{height:52px;flex-shrink:0;display:flex;align-items:center;justify-content
   #dialog{width:600px;padding:27px;border-radius:20px}label{font-size:15px}input,select{padding:12px}
   #player-controls{padding:86px 42px 32px}#playing-title{font-size:27px}#playback-status{min-height:24px;margin-bottom:16px}
   .player-actions button{padding:9px 20px;margin-right:11px}#subtitle{font-size:27px;bottom:166px}
+  #dialog.settings .menu-item{margin-top:6px;padding:6px 16px;min-height:38px}
+  .pairing .qr{width:220px;height:220px;margin-right:24px}.pairing-url{font-size:19px}.pairing-code{font-size:36px}
 }
