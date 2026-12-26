@@ -102,7 +102,7 @@ jobs:
         with:
           name: samsung-widget
           path: |
-            dist/TV-Player-Samsung-0.9.1-unsigned.wgt
+            dist/TV-Player-Samsung-0.9.2-unsigned.wgt
             TV-INSTALL.md
       - uses: actions/upload-artifact@v4
         if: always()
