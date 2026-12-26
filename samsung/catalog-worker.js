@@ -40,5 +40,12 @@ importScripts('core.js');
       });
     },function(){throw new Error('Nie można pobrać programu XMLTV.');});
   }
-  onmessage=function(event){var job=event.data,task;try{if(job.type==='guide')task=guide(job);else if(job.type==='xmltv')task=xmltv(job);else if(job.type==='episodes')task=json(job.channel.url).then(function(data){return{items:TVCore.episodes(data,job.account,job.channel.name),details:TVCore.details(data)};});else task=job.account.type==='m3u'?playlist(job):xtream(job);Promise.resolve(task).then(function(result){postMessage({type:'result',result:result});close();},function(error){postMessage({type:'error',message:error.message||'Nie można wczytać źródła.'});close();});}catch(error){postMessage({type:'error',message:error.message||'Nieprawidłowe źródło.'});close();}};
+  // The channel list with pictures takes the first half per cent of the file; the download stops where the programmes begin.
+  function picons(job){
+    return fetch(TVCore.http(job.url).toString()).then(function(response){
+      if(!response.ok)throw new Error('Serwer picon zwrócił HTTP '+response.status+'.');var reader=response.body.getReader(),decoder=new TextDecoder('utf-8'),text='';
+      function read(){return reader.read().then(function(part){if(!part.done)text+=decoder.decode(part.value,{stream:true});var end=text.indexOf('<programme');if(!part.done&&end<0&&text.length<4000000)return read();if(!part.done)reader.cancel().catch(function(){});var map=TVCore.piconIndex(end<0?text:text.slice(0,end));if(!Object.keys(map).length)throw new Error('Plik nie zawiera picon.');return map;});}return read();
+    },function(){throw new Error('Nie można pobrać listy picon.');});
+  }
+  onmessage=function(event){var job=event.data,task;try{if(job.type==='guide')task=guide(job);else if(job.type==='xmltv')task=xmltv(job);else if(job.type==='picons')task=picons(job);else if(job.type==='episodes')task=json(job.channel.url).then(function(data){return{items:TVCore.episodes(data,job.account,job.channel.name),details:TVCore.details(data)};});else task=job.account.type==='m3u'?playlist(job):xtream(job);Promise.resolve(task).then(function(result){postMessage({type:'result',result:result});close();},function(error){postMessage({type:'error',message:error.message||'Nie można wczytać źródła.'});close();});}catch(error){postMessage({type:'error',message:error.message||'Nieprawidłowe źródło.'});close();}};
 })();
