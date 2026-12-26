@@ -29,3 +29,10 @@ test('rejects DNS rebinding hosts',()=>run(async({base})=>{
   const status=await new Promise(r=>require('node:http').get(base,{headers:{Host:'evil.example:80'}},x=>{x.resume();r(x.statusCode);}));assert.equal(status,403);
 }));
 test('unused session expires',()=>run(async({post,poll,idle})=>{await post('/local/open',{code:CODE,token:TOKEN});await new Promise(r=>setTimeout(r,120));assert.equal(idle(),1);assert.equal((await poll()).state,'expired');},60));
+test('a log is shown only with the code and never mixes with adding a source',()=>run(async({base,post,poll})=>{
+  await post('/local/open',{code:CODE,token:TOKEN,log:'<b>wpis</b> '+'x'.repeat(50000)});assert.match(await (await fetch(base+'/')).text(),/Pokaż logi/);assert.equal((await post('/source',m3u)).status,403);
+  assert.equal((await fetch(base+'/log?code=000000')).status,403);assert.deepEqual(await poll(),{state:'waiting'});
+  const page=await (await fetch(base+'/log?code='+CODE)).text();assert.match(page,/&lt;b&gt;wpis/);assert.deepEqual(await poll(),{state:'waiting',seen:true});
+  const file=await fetch(base+'/log.txt?code='+CODE);assert.match(file.headers.get('content-disposition'),/oktv-logi\.txt/);assert.match(await file.text(),/<b>wpis<\/b> x+$/);
+  for(let i=0;i<4;i++)await fetch(base+'/log?code=111111');assert.equal((await fetch(base+'/log?code='+CODE)).status,403);assert.equal((await poll()).state,'locked');
+}));

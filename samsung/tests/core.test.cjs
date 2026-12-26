@@ -37,3 +37,8 @@ test('film channels are television and the newest titles prefer Polish, never ad
   assert.ok(C.separator('##### PL SPORT #####'));assert.ok(!C.separator('CANAL+ SPORT'));
   const make=(name,group,added)=>({name,group,added}),mixed=[make('EN','EN| Movies',99),make('X','XXX',98),make('Bez daty','PL| Filmy',0)];assert.deepEqual(C.newest(mixed,5).map(c=>c.name),['EN']);for(let i=0;i<10;i++)mixed.push(make('F'+i,'PL| Filmy',i+1));assert.deepEqual(C.newest(mixed,2).map(c=>c.name),['F9','F8']);
 });
+test('the log removes addresses and credentials, joins repeats and respects its level',()=>{
+  const L=require('../diagnostics.js');L.info('A','http://tv.example.pl:8080/live/jan/tajne/1.ts?token=5 oraz jan');L.protect(['jan','ta/jne','tv.example.pl']);L.info('A','Login jan, hasło ta%2Fjne, serwer tv.example.pl');L.info('A','x');L.info('A','x');L.detail('A','ukryte');
+  const text=L.report([['Adres','http://tv.example.pl/get.php?username=jan']]);assert.match(text,/\[adres \.ts\]/);assert.match(text,/x  \(×2\)/);for(const bad of ['jan','tajne','ta%2F','example','ukryte','token'])assert(!text.includes(bad),bad);
+  L.level(0);L.error('A','nic');assert.equal(L.rows().length,3);L.level(2);for(let i=0;i<600;i++)L.detail('B','n'+i);assert.equal(L.rows().length,500);
+});
