@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div id="backdrop" aria-hidden="true"><img id="backdrop-art" alt="" hidden></div>
+  <div id="backdrop" aria-hidden="true"><img id="backdrop-art" alt="" hidden><img id="hero-art" alt=""></div>
   <main id="app">
     <section id="screen" aria-live="polite"></section>
     <footer><span id="status">Wczytywanie biblioteki…</span><span id="hints"><b>OK</b> wybierz <b>Info</b> opcje <b>Wstecz</b> powrót</span></footer>
@@ -27,6 +27,7 @@
   </section>
   <section id="modal" hidden role="dialog" aria-modal="true"><div id="dialog"></div></section>
   <script src="$WEBAPIS/webapis/webapis.js"></script>
+  <script src="diagnostics.js"></script>
   <script src="core.js"></script>
   <script src="storage.js"></script>
   <script src="qrcode.js"></script>
