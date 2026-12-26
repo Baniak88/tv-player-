@@ -111,7 +111,7 @@ jobs:
           retention-days: 5
           name: samsung-widget
           path: |
-            dist/TV-Player-Samsung-2.3.4-unsigned.wgt
+            dist/TV-Player-Samsung-2.4.0-unsigned.wgt
             TV-INSTALL.md
       - uses: actions/upload-artifact@v4
         if: always()
@@ -141,7 +141,7 @@ jobs:
           cp apk/release/tv-release.apk OKTV-Player-TV.apk
           gh release delete v2.3.2-tv --yes --cleanup-tag || true
           gh release create v2.3.2-tv --target "$SOURCE_SHA" --latest --title "OKTV Player TV 2.3.2" --notes "Kanały na żywo: po przerwie na ładowanie aplikacja zbiera większy zapas, żeby kolejne wahania sieci nie zatrzymywały obrazu. Nowa pozycja Informacje o odtwarzaniu w opcjach odtwarzacza. Instaluje się na poprzednią wersję; konto i ulubione zostają. Pakiet Samsung (.wgt) jest niepodpisany i wymaga własnego certyfikatu Samsung."
-          gh release upload v2.3.2-tv OKTV-Player-TV.apk OKTV-Player-TV-2.3.2.apk bundle/OKTV-FireStick-Chromebook.zip "$(find widget -name TV-Player-Samsung-2.3.4-unsigned.wgt -print -quit)"
+          gh release upload v2.3.2-tv OKTV-Player-TV.apk OKTV-Player-TV-2.3.2.apk bundle/OKTV-FireStick-Chromebook.zip "$(find widget -name TV-Player-Samsung-2.4.0-unsigned.wgt -print -quit)"
           # Keep the current TV release, 2.2.3, 2.2.2 and 0.9.26 (fallbacks), Mi Box packages, the 0.9.16 baseline the Android workflow verifies, Android releases
           # (cleaned by their own workflow) and the newest phone 1.x release; delete everything older with its tag.
           newest_phone=$(gh release list --limit 200 --json tagName --jq '[.[].tagName|select(test("^v1\\."))][0] // ""')
