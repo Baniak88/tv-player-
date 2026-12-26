@@ -22,3 +22,13 @@ test('film details accept provider variants and the guide yields the current and
   assert.equal(C.details({info:{duration:'45:30'}}).duration,2730);assert.equal(C.length(7320),'2 godz. 2 min');assert.equal(C.position(3723000),'1:02:03');assert.equal(C.link('javascript:alert(1)'),'');
   const rows=[{start:300,end:400},{start:100,end:200},{start:200,end:300}],pair=C.nowNext(rows,150);assert.equal(pair.now.start,100);assert.equal(pair.next.start,200);assert.equal(C.nowNext([],1).now,null);
 });
+test('panel playlists keep channels, films and series apart and group episodes',()=>{
+  assert.equal(C.classify('http://x.pl:80/u/p/12','PL| SERIALE','CANAL+'),'tv');assert.equal(C.classify('http://x.pl/movie/u/p/1.mkv','x','x'),'movie');assert.equal(C.classify('http://x.pl/a','x','x','movie'),'movie');
+  const make=(name,kind,url)=>({name,kind,url,group:'G',logo:'',order:0}),parts=C.sections([make('A','tv','1'),make('B','movie','2'),make('Dom S01E02 Finał','episode','3'),make('Dom S01E01','episode','4'),make('Dom - 2x01','episode','5')]);
+  assert.deepEqual([parts.tv.length,parts.movie.length,parts.series.length],[1,1,1]);assert.equal(parts.series[0].name,'Dom');assert.deepEqual(parts.series[0].episodes.map(e=>[e.name,e.group]),[['1. Odcinek 1','Sezon 1'],['2. Finał','Sezon 1'],['1. Odcinek 1','Sezon 2']]);
+});
+test('names are shown without provider marks and variants match only inside one country',()=>{
+  assert.deepEqual(C.label('PL-VIP| TVN RAW',true),{name:'TVN',tags:['VIP','RAW']});assert.deepEqual(C.label('UK| BBC One FHD',true),{name:'BBC One',tags:['UK','FHD']});assert.equal(C.label('PL| CANAL+ FILM HD',true).name,'CANAL+ FILM');assert.equal(C.label('HD',true).name,'HD');assert.equal(C.label('Mad Max 4K',false).name,'Mad Max 4K');
+  assert.equal(C.twin('PL-VIP| TVN 7 RAW'),C.twin('PL| TVN 7 HD'));assert.notEqual(C.twin('PL| HBO HD'),C.twin('UK| HBO HD'));assert.notEqual(C.twin('PL| TVN'),C.twin('PL| TVN 7'));
+  const parser=new C.XmltvParser({'tvn':true},0,1);parser.push('<tv><channel id="TVN.pl"><display-name>TVN</display-name><icon src="https://x.pl/tvn.png"/></channel></tv>');assert.equal(C.feedIcon(parser.finish(),{name:'PL| TVN HD',epgId:''}),'https://x.pl/tvn.png');
+});
