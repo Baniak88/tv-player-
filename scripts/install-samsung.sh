@@ -30,6 +30,6 @@ with zipfile.ZipFile(sys.argv[1]) as package:
     if 'author-signature.xml' not in names or 'signature1.xml' not in names: raise SystemExit('Refusing to install: Samsung signatures are missing.')
 PY
 mkdir -p "$task_root/dist"
-cp "$tv_widget" "$task_root/dist/TV-Player-Samsung-2.4.0-signed.wgt"
+cp "$tv_widget" "$task_root/dist/TV-Player-Samsung-2.5.0-signed.wgt"
 tizen install -n "$(basename "$tv_widget")" -t "$tv_target" -- "$(dirname "$tv_widget")"
 echo 'Installed. Start OKTV Player from Apps on the TV.'
