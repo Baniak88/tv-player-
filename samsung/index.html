@@ -15,7 +15,12 @@
   <section id="player" hidden aria-label="Odtwarzacz">
     <object id="av-player" type="application/avplayer"></object>
     <video id="html-player" playsinline></video>
-    <div id="player-controls"><h2 id="playing-title"></h2><p id="playback-status"></p><div class="player-actions">
+    <div id="player-controls"><div class="bar"><div id="bar-logo"></div><div class="bar-copy">
+      <div class="bar-head"><h2 id="playing-title"></h2><span id="bar-clock"></span></div>
+      <div id="bar-now" class="bar-row"><b class="chip">TERAZ</b><span class="bar-time"></span><span class="bar-title"></span></div>
+      <span id="bar-progress" class="progress"><i></i></span>
+      <div id="bar-next" class="bar-row"><b class="chip">POTEM</b><span class="bar-time"></span><span class="bar-title"></span></div>
+    </div></div><div class="bar-foot"><span id="bar-tech"></span><p id="playback-status"></p><span id="bar-left"></span></div><div class="player-actions">
       <button data-action="player-back">‹ Biblioteka</button><button data-action="rewind">−30 s</button><button data-action="pause" class="primary">Pauza / odtwórz</button><button data-action="forward">+30 s</button><button data-action="player-guide">Program TV</button><button data-action="tracks">Audio / napisy</button><button data-action="player-options">Opcje</button>
     </div></div>
     <div id="subtitle" aria-live="off"></div>
