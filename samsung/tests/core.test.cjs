@@ -32,3 +32,8 @@ test('names are shown without provider marks and variants match only inside one 
   assert.equal(C.twin('PL-VIP| TVN 7 RAW'),C.twin('PL| TVN 7 HD'));assert.notEqual(C.twin('PL| HBO HD'),C.twin('UK| HBO HD'));assert.notEqual(C.twin('PL| TVN'),C.twin('PL| TVN 7'));
   const parser=new C.XmltvParser({'tvn':true},0,1);parser.push('<tv><channel id="TVN.pl"><display-name>TVN</display-name><icon src="https://x.pl/tvn.png"/></channel></tv>');assert.equal(C.feedIcon(parser.finish(),{name:'PL| TVN HD',epgId:''}),'https://x.pl/tvn.png');
 });
+test('film channels are television and the newest titles prefer Polish, never adult ones',()=>{
+  assert.equal(C.classify('http://x.pl/play?id=7','UK| MOVIES','Film4'),'tv');assert.equal(C.classify('http://x.pl/play?id=7','VOD','Film'),'movie');assert.equal(C.classify('http://x.pl/a.mkv','PL| SERIALE','Dom'),'episode');assert.equal(C.classify('http://x.pl/play?id=7','VOD','TVN','','tvn.pl'),'tv');
+  assert.ok(C.separator('##### PL SPORT #####'));assert.ok(!C.separator('CANAL+ SPORT'));
+  const make=(name,group,added)=>({name,group,added}),mixed=[make('EN','EN| Movies',99),make('X','XXX',98),make('Bez daty','PL| Filmy',0)];assert.deepEqual(C.newest(mixed,5).map(c=>c.name),['EN']);for(let i=0;i<10;i++)mixed.push(make('F'+i,'PL| Filmy',i+1));assert.deepEqual(C.newest(mixed,2).map(c=>c.name),['F9','F8']);
+});
