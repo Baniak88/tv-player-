@@ -3,18 +3,18 @@
 // and never serves stored account data. ES5 only: older Tizen releases ship an old Node.
 var http=require('http'),os=require('os'),querystring=require('querystring');
 var PORT=38917,LIFETIME=300000,MAX_BODY=16384;
+// Same form look as the Fire TV and Android TV app.
+var STYLE=':root{color-scheme:dark}*{box-sizing:border-box}body{font:17px/1.5 system-ui,sans-serif;min-height:100vh;margin:0;padding:28px 20px 40px;color:#f4f6f7;background:linear-gradient(180deg,#24373d,#131c1f 320px,#0a0d0f 640px) no-repeat #0a0d0f}main{max-width:460px;margin:auto}.brand{font-size:22px}.brand i{font-style:normal;color:#ffc21a}h1{font-size:28px;line-height:1.2;margin:22px 0 8px}p{color:#b4c0c5;margin:0 0 20px}form{padding:4px 20px 22px;border-radius:22px;background:rgba(160,192,202,.12);border:1px solid rgba(255,255,255,.14)}label{display:block;margin:18px 0 6px;color:#d3dbde;font-size:15px}input,select,button{font:inherit;width:100%;min-height:52px;padding:12px 16px;border-radius:14px;border:1px solid rgba(255,255,255,.22);background:#10181b;color:#fff}input:focus,select:focus,button:focus{outline:3px solid #fff;outline-offset:1px}.code{font-size:26px;letter-spacing:.3em;text-align:center}button{margin-top:26px;border:0;border-radius:26px;background:#ffc21a;color:#15181a;font-weight:700}.note{margin:20px 4px 0;font-size:14px}[hidden]{display:none}';
 var FORM='<!doctype html><html lang="pl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dodaj listę do TV</title><style>'+
-  'body{font:17px system-ui,sans-serif;background:#0e0f11;color:#f2f3f5;margin:0;padding:24px}main{max-width:440px;margin:auto}label{display:block;margin:18px 0 6px}'+
-  'input,select,button{font:inherit;box-sizing:border-box;width:100%;padding:14px;border-radius:10px;border:1px solid #414957;background:#171a20;color:#fff}'+
-  'button{background:#f2f3f5;color:#11151b;font-weight:700;margin-top:24px}p{color:#b6bfce;line-height:1.5}h1{font-size:27px}[hidden]{display:none}</style>'+
-  '<main><h1>Dodaj listę do telewizora</h1><p>Wpisz kod z telewizora i dane od dostawcy. Telefon i TV muszą być w tej samej sieci.</p>'+
-  '<form method="post" action="/source" autocomplete="off"><label for="code">Kod z telewizora</label><input id="code" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required>'+
+  STYLE+'</style>'+
+  '<main><b class="brand"><i>OK</i>TV</b><h1>Dodaj listę do telewizora</h1><p>Wpisz kod z telewizora i dane od dostawcy. Telefon i TV muszą być w tej samej sieci.</p>'+
+  '<form method="post" action="/source" autocomplete="off"><label for="code">Kod z telewizora</label><input id="code" class="code" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required>'+
   '<label for="type">Rodzaj źródła</label><select id="type" name="type"><option value="m3u">Link do listy M3U</option><option value="xtream">Konto Xtream (serwer, login, hasło)</option></select>'+
   '<label for="server">Link M3U lub adres serwera</label><input id="server" name="server" type="url" placeholder="http://" autocapitalize="none" spellcheck="false" maxlength="8192" required>'+
   '<div id="account"><label for="user">Login</label><input id="user" name="user" autocapitalize="none" spellcheck="false" maxlength="512"><label for="password">Hasło</label><input id="password" name="password" type="password" maxlength="512"></div>'+
-  '<button>Wyślij do telewizora</button></form><p>Dane trafiają bezpośrednio do TV przez lokalne HTTP. Korzystaj z zaufanej sieci domowej.</p></main>'+
+  '<button>Wyślij do telewizora</button></form><p class="note">Dane trafiają bezpośrednio do TV przez lokalne HTTP. Korzystaj z zaufanej sieci domowej.</p></main>'+
   '<script>var t=document.getElementById("type");function show(){var x=t.value==="xtream";document.getElementById("account").hidden=!x;["user","password"].forEach(function(id){document.getElementById(id).required=x;});}t.addEventListener("change",show);window.addEventListener("pageshow",show);show();</script></html>';
-function page(text){return '<!doctype html><html lang="pl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OKTV Player</title><body style="font:19px system-ui,sans-serif;background:#0e0f11;color:#f2f3f5;padding:24px;line-height:1.5"><p>'+text+'</p>';}
+function page(text){return '<!doctype html><html lang="pl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OKTV Player</title><style>'+STYLE+'</style><main><b class="brand"><i>OK</i>TV</b><h1>'+text+'</h1></main>';}
 function local(request){var ip=request.socket.remoteAddress||'';return ip==='127.0.0.1'||ip==='::1'||ip==='::ffff:127.0.0.1';}
 function addresses(){var found=[],all;try{all=os.networkInterfaces();}catch(ignore){return found;}Object.keys(all).forEach(function(name){all[name].forEach(function(item){if((item.family==='IPv4'||item.family===4)&&!item.internal&&/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(item.address)){if(/^(eth|wlan|en|wl|ra)/.test(name))found.unshift(item.address);else found.push(item.address);}});});return found;}
 function create(onIdle,lifetime){
