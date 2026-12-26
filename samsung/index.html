@@ -3,20 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=1920, initial-scale=1">
-  <title>TV Player</title>
+  <title>OKTV Player</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <div id="backdrop" aria-hidden="true"><img id="backdrop-art" alt="" hidden></div>
   <main id="app">
-    <header><div class="brand">TV PLAYER <span>SAMSUNG TV</span></div><time id="clock"></time></header>
     <section id="screen" aria-live="polite"></section>
-    <footer><span id="status">Wczytywanie biblioteki…</span><span>Strzałki · OK wybierz · Wstecz powrót</span></footer>
+    <footer><span id="status">Wczytywanie biblioteki…</span><span id="hints"><b>OK</b> wybierz <b>Info</b> opcje <b>Wstecz</b> powrót</span></footer>
   </main>
   <section id="player" hidden aria-label="Odtwarzacz">
     <object id="av-player" type="application/avplayer"></object>
     <video id="html-player" playsinline></video>
-    <div id="player-controls"><h2 id="playing-title"></h2><p id="playback-status"></p><div class="player-actions">
-      <button data-action="player-back">‹ Biblioteka</button><button data-action="rewind">−30 s</button><button data-action="pause">Pauza / odtwórz</button><button data-action="forward">+30 s</button><button data-action="player-guide">Program TV</button><button data-action="tracks">Audio / napisy</button>
+    <div id="player-controls"><div class="bar"><div id="bar-logo"></div><div class="bar-copy">
+      <div class="bar-head"><h2 id="playing-title"></h2><span id="bar-clock"></span></div>
+      <div id="bar-now" class="bar-row"><b class="chip">TERAZ</b><span class="bar-time"></span><span class="bar-title"></span></div>
+      <span id="bar-progress" class="progress"><i></i></span>
+      <div id="bar-next" class="bar-row"><b class="chip">POTEM</b><span class="bar-time"></span><span class="bar-title"></span></div>
+    </div></div><div class="bar-foot"><span id="bar-tech"></span><p id="playback-status"></p><span id="bar-left"></span></div><div class="player-actions">
+      <button data-action="player-back">‹ Biblioteka</button><button data-action="rewind">−30 s</button><button data-action="pause" class="primary">Pauza / odtwórz</button><button data-action="forward">+30 s</button><button data-action="player-guide">Program TV</button><button data-action="tracks">Audio / napisy</button><button data-action="player-options">Opcje</button>
     </div></div>
     <div id="subtitle" aria-live="off"></div>
   </section>
@@ -24,6 +29,8 @@
   <script src="$WEBAPIS/webapis/webapis.js"></script>
   <script src="core.js"></script>
   <script src="storage.js"></script>
+  <script src="qrcode.js"></script>
+  <script src="phone.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
