@@ -30,19 +30,24 @@ jobs:
       - name: Keep original Fire Stick sources unchanged
         run: bash scripts/verify-firestick-base.sh
       - name: Build the responsive Android port
-        run: gradle :app:testDebugUnitTest :android:lintDebug :android:assembleDebug :android:assembleDebugAndroidTest --no-daemon
+        run: gradle :app:testDebugUnitTest :android:lintDebug :android:assembleDebug :android:assembleRelease :android:assembleDebugAndroidTest --no-daemon
       - name: Verify Android package, signature and TV launcher
         run: |
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs android/build/outputs/apk/debug/android-debug.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging android/build/outputs/apk/debug/android-debug.apk | tee android-package.txt
-          grep -q "name='pl.tvplayer.preview' versionCode='64' versionName='2.3.0'" android-package.txt
-          grep -q "launchable-activity: name='pl.tvplayer.TvActivity'" android-package.txt
+          for apk in android/build/outputs/apk/debug/android-debug.apk android/build/outputs/apk/release/android-release.apk; do
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$apk"
+            "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | tee android-package.txt
+            grep -q "name='pl.tvplayer.preview' versionCode='65' versionName='2.3.1'" android-package.txt
+            grep -q "launchable-activity: name='pl.tvplayer.TvActivity'" android-package.txt
+          done
+          # The last package listed is the published one; it must not be debuggable.
+          if grep -q application-debuggable android-package.txt; then echo 'The published package is debuggable'; exit 1; fi
       - uses: actions/upload-artifact@v4
         with:
-          name: OKTV-Android-2.3.0
+          name: OKTV-Android-2.3.1
           retention-days: 5
           path: |
             android/build/outputs/apk/debug/android-debug.apk
+            android/build/outputs/apk/release/android-release.apk
             android/build/outputs/apk/androidTest/debug/android-debug-androidTest.apk
           if-no-files-found: error
   install-smoke:
@@ -52,7 +57,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: {name: OKTV-Android-2.3.0, path: apk}
+        with: {name: OKTV-Android-2.3.1, path: apk}
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -89,7 +94,7 @@ jobs:
     permissions: {contents: write}
     steps:
       - uses: actions/download-artifact@v4
-        with: {name: OKTV-Android-2.3.0, path: apk}
+        with: {name: OKTV-Android-2.3.1, path: apk}
       - name: Publish Android port while preserving the original TV package
         env:
           GH_TOKEN: ${{ github.token }}
@@ -98,10 +103,10 @@ jobs:
         run: |
           gh release download v0.9.16-tv-preview --pattern OKTV-Player-TV.apk --dir firestick-original
           echo '6e75e4949b117e135b35b3e5ac59133d766ebc364c5cb90cb0418634043e9e39  firestick-original/OKTV-Player-TV.apk' | sha256sum -c -
-          cp apk/debug/android-debug.apk OKTV-Player-Android-2.3.0.apk
-          sha256sum OKTV-Player-Android-2.3.0.apk > SHA256SUMS-Android.txt
-          gh release create v2.3.0-android OKTV-Player-Android-2.3.0.apk SHA256SUMS-Android.txt --target "$SOURCE_SHA" --prerelease --latest=false --title "OKTV Player Android 2.3.0" --notes "Nowy wygląd całej aplikacji: szklany górny pasek z zakładkami, tło w kolorach okładki, plakaty wypełniające kafelki, wyraźna ramka wyboru oraz odświeżone szczegóły, odtwarzacz, menu i formularze. Działanie, konto i ulubione bez zmian."
-          # The newest Android release, 2.2.4, 2.2.2 and 0.9.38 (previous, as fallbacks) stay; older ones are removed with their tags.
+          cp apk/release/android-release.apk OKTV-Player-Android-2.3.1.apk
+          sha256sum OKTV-Player-Android-2.3.1.apk > SHA256SUMS-Android.txt
+          gh release create v2.3.1-android OKTV-Player-Android-2.3.1.apk SHA256SUMS-Android.txt --target "$SOURCE_SHA" --prerelease --latest=false --title "OKTV Player Android 2.3.1" --notes "Zwykłe wydanie zamiast wersji testowej (debug), szybsze działanie. Instaluje się na poprzednią wersję; konto i ulubione zostają. Funkcje i wygląd bez zmian."
+          # The newest Android release, 2.3.0, 2.2.4, 2.2.2 and 0.9.38 (previous, as fallbacks) stay; older ones are removed with their tags.
           gh release list --limit 200 --json tagName --jq '.[].tagName|select(endswith("-android"))' | while read -r tag; do
-            [ "$tag" = v2.3.0-android ] || [ "$tag" = v2.2.4-android ] || [ "$tag" = v2.2.2-android ] || [ "$tag" = v0.9.38-android ] || gh release delete "$tag" --yes --cleanup-tag || true
+            [ "$tag" = v2.3.1-android ] || [ "$tag" = v2.3.0-android ] || [ "$tag" = v2.2.4-android ] || [ "$tag" = v2.2.2-android ] || [ "$tag" = v0.9.38-android ] || gh release delete "$tag" --yes --cleanup-tag || true
           done

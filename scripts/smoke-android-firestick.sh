@@ -10,6 +10,23 @@ cleanup() {
 }
 trap cleanup EXIT
 adb shell settings put secure immersive_mode_confirmations confirmed
+# The published package replaces the previous release in place, starts, stays alive and cannot be debugged.
+curl --silent --show-error --fail --location --output previous.apk https://github.com/Baniak88/tv-player-/releases/download/v2.3.0-android/OKTV-Player-Android-2.3.0.apk
+echo 'ee70054df004eb7f7da1643339c85144ba8aaf97aaab3774627d44aa7491c448  previous.apk' | sha256sum -c -
+adb install previous.apk
+adb shell am start -W -n pl.tvplayer.preview/pl.tvplayer.TvActivity
+adb install -r apk/release/android-release.apk
+adb logcat -c
+adb shell am start -W -n pl.tvplayer.preview/pl.tvplayer.TvActivity
+sleep 8
+adb shell pidof pl.tvplayer.preview
+adb shell dumpsys package pl.tvplayer.preview > android-tv-smoke-output/release-package.txt
+grep -q 'versionName=2.3.1' android-tv-smoke-output/release-package.txt
+if grep -E '^ *(pkgFlags|flags)=.*DEBUGGABLE' android-tv-smoke-output/release-package.txt; then echo 'The published package is debuggable'; exit 1; fi
+if adb logcat -d -s AndroidRuntime:E | grep 'FATAL EXCEPTION'; then exit 1; fi
+adb exec-out screencap -p > android-tv-smoke-output/android-release-start.png
+echo 'ANDROID_RELEASE_UPGRADE=passed'
+adb uninstall pl.tvplayer.preview
 adb install apk/debug/android-debug.apk
 adb shell am start -W -n pl.tvplayer.preview/pl.tvplayer.TvActivity
 adb install -r apk/debug/android-debug.apk
