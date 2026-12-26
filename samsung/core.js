@@ -69,7 +69,23 @@
   function guideKeys(channel){return[channel.epgId?'id:'+channel.epgId.toLowerCase():'',channel.epgId?station(channel.epgId):'',station(channel.name)].filter(Boolean);}
   function feedPrograms(feed,channel){var keys=guideKeys(channel);for(var i=0;i<keys.length;i++){var id=feed.ids[keys[i]]||(keys[i].slice(0,3)==='id:'?keys[i].slice(3):''),rows=id&&feed.programs[id];if(rows&&rows.length)return rows;}return[];}
   function feedIcon(feed,channel){var keys=guideKeys(channel);for(var i=0;i<keys.length;i++){var id=feed.ids[keys[i]]||(keys[i].slice(0,3)==='id:'?keys[i].slice(3):'');if(id&&feed.icons&&feed.icons[id])return feed.icons[id];}return'';}
+  /** Channel names and pictures from the head of a public XMLTV file; programmes are not needed. */
+  function piconIndex(text){
+    var map=Object.create(null),re=/<channel[\s>][\s\S]*?<\/channel>/g,block;
+    while((block=re.exec(text))){var art=/<icon\s[^>]*>/.exec(block[0]),src=art?link(attribute(art[0],'src')):'',names=[attribute(block[0],'id')],name=/<display-name(?:\s[^>]*)?>([\s\S]*?)<\/display-name>/g,m;if(!src)continue;while((m=name.exec(block[0])))names.push(entities(m[1]));
+      names.forEach(function(value,index){var key=piconKey(value);if(!key)return;/* a channel's own id beats an alias of another one */if(!index)map['id:'+key]=src;else if(!map[key])map[key]=src;});}
+    Object.keys(map).forEach(function(key){if(key.slice(0,3)==='id:'){map[key.slice(3)]=map[key];delete map[key];}});
+    // Shorter spellings ("Warner" for "Warner TV") count only when they point at one picture.
+    var loose=Object.create(null);Object.keys(map).forEach(function(key){var short=loosen(key);if(!short)return;var mark='~'+short;loose[mark]=loose[mark]===undefined||loose[mark]===map[key]?map[key]:'';});Object.keys(loose).forEach(function(key){if(loose[key])map[key]=loose[key];});return map;
+  }
+  function piconKey(name){var text=String(name||'');if(text.normalize)text=text.normalize('NFKC');return station(text.replace(/\b((?:f|u)?hd)\+/gi,'$1').replace(/\b(?:backup|rezerwa|zapas|raw|lq|hq|(?:50|60)\s?fps|1080[pi]?|720p|h\.?26[45]|hevc)\b/gi,' ').replace(/\s+/g,' ').trim().replace(/((?:fhd|uhd|hd|sd|4k|8k))\s*\+?\s*(?:pl|vip)$/i,'$1').replace(/[◉●★☆►▶]+/g,' ').trim());}
+  function loosen(key){var short=key.replace(/^(?:telewizja|kanal)/,'').replace(/(?:tv|channel|network|polska|poland|pl)$/,'');return short.length>=3?short:'';}
+  /** Picture of a Polish station. "UK| TV4" must not get the logo of the Polish TV4, so other countries are left alone. */
+  function picon(map,channel){
+    var land=PREFIX.exec(String(channel.name||'').trim())||PREFIX.exec(String(channel.group||'').trim());if(!map||channel.kind!=='tv'||land&&!/^(pl|pol)$/i.test(land[1]))return'';
+    var key=piconKey(channel.name),short=loosen(key);return map[key]||short&&map['~'+short]||'';
+  }
   function replayable(channel,program,now){return channel.kind==='tv'&&channel.days>0&&program.start<now&&now-program.start<channel.days*86400;}
   function replay(account,streamId,program,now){var stamp=(program.serverStart||new Date(program.start*1000+(account.offset||0)).toISOString()).slice(0,16).replace(/[ T]/,':').replace(/(\d\d):(\d\d)$/,'$1-$2'),minutes=Math.max(1,Math.ceil((Math.min(program.end,now)-program.start)/60));return base(account.server)+'timeshift/'+encodeURIComponent(account.user)+'/'+encodeURIComponent(account.password)+'/'+minutes+'/'+stamp+'/'+streamId+'.m3u8';}
-  return{separator:separator,newest:newest,adult:function(c){return ADULT.test(c.group)||ADULT.test(c.name);},panel:panel,sections:sections,label:label,twin:twin,feedIcon:feedIcon,link:link,details:details,length:length,position:position,nowNext:nowNext,sortTitles:sortTitles,station:station,XmltvParser:XmltvParser,guideKeys:guideKeys,feedPrograms:feedPrograms,replayable:replayable,replay:replay,http:http,base:base,api:api,classify:classify,M3uParser:M3uParser,categories:categories,catalog:catalog,programmes:programmes,episodes:episodes,guide:guide,clock:clock,summary:summary};
+  return{separator:separator,newest:newest,adult:function(c){return ADULT.test(c.group)||ADULT.test(c.name);},panel:panel,sections:sections,label:label,twin:twin,feedIcon:feedIcon,piconIndex:piconIndex,picon:picon,link:link,details:details,length:length,position:position,nowNext:nowNext,sortTitles:sortTitles,station:station,XmltvParser:XmltvParser,guideKeys:guideKeys,feedPrograms:feedPrograms,replayable:replayable,replay:replay,http:http,base:base,api:api,classify:classify,M3uParser:M3uParser,categories:categories,catalog:catalog,programmes:programmes,episodes:episodes,guide:guide,clock:clock,summary:summary};
 });

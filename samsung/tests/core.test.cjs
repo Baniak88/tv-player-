@@ -42,3 +42,10 @@ test('the log removes addresses and credentials, joins repeats and respects its 
   const text=L.report([['Adres','http://tv.example.pl/get.php?username=jan']]);assert.match(text,/\[adres \.ts\]/);assert.match(text,/x  \(×2\)/);for(const bad of ['jan','tajne','ta%2F','example','ukryte','token'])assert(!text.includes(bad),bad);
   L.level(0);L.error('A','nic');assert.equal(L.rows().length,3);L.level(2);for(let i=0;i<600;i++)L.detail('B','n'+i);assert.equal(L.rows().length,500);
 });
+test('picons are matched by station name, never across countries',()=>{
+  const one=(id,names,file)=>'<channel id="'+id+'">'+names.map(n=>'<display-name lang="pl">'+n+'</display-name>').join('')+(file?'<icon src="http://e.pl/'+file+'" />':'')+'</channel>';
+  const map=C.piconIndex('<tv>'+one('Canal+ Film',['PL: Canal+ Film HD'],'cf.png')+one('Warner TV',['TNT','PL: Warner TV'],'w.png')+one('TNT Sports',['TNT Sports'],'ts.png')+one('Puls 2',['TV Puls 2'],'p2.png')+one('TV Puls',['Puls'],'p.png')+one('Ale Kino+',['Ale Kino']));
+  const find=(name,group='')=>C.picon(map,{name,group,kind:'tv'}).split('/').pop();
+  for(const [name,file] of [['PL| CANAL+ FILM HD','cf.png'],['PL-VIP| CANAL+ FILM RAW','cf.png'],['CANAL+ FILM FHD+','cf.png'],['WARNER TV \u1da0\u1d34\u1d30','w.png'],['PL| TNT HD','w.png'],['TNT SPORTS','ts.png'],['PL| TV PULS (NA)','p.png'],['PULS 2 HD PL','p2.png'],['PL| WARNER','w.png']])assert.equal(find(name),file,name);
+  assert.equal(find('UK| TNT'),'');assert.equal(find('TNT','UK| MOVIES'),'');assert.equal(find('PL| ALE KINO+'),'');assert.equal(C.picon(null,{name:'TVN',kind:'tv'}),'');
+});
