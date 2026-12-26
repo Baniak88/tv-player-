@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="https://tvplayer.local/samsung" version="2.9.0" viewmodes="maximized">
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="https://tvplayer.local/samsung" version="2.10.0" viewmodes="maximized">
   <tizen:application id="TVPlayer09.TVPlayer" package="TVPlayer09" required_version="4.0"/>
   <content src="index.html"/>
   <name>OKTV Player</name>
@@ -16,6 +16,7 @@
   <tizen:service id="TVPlayer09.PhoneService">
     <tizen:content src="phone-service.js"/>
     <tizen:name>OKTV Player — dodawanie z telefonu</tizen:name>
+    <tizen:icon src="service.png"/>
     <tizen:description>Lokalny formularz do wysłania listy z telefonu.</tizen:description>
   </tizen:service>
   <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="disable" encryption="disable" install-location="auto" hwkey-event="enable"/>
