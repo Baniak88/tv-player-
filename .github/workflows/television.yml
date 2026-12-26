@@ -90,6 +90,7 @@ jobs:
         with: {node-version: 22}
       - run: npm install --prefix /tmp/tv-browser --no-save playwright@1.56.1
       - run: node samsung/tests/core.test.cjs
+      - run: node samsung/tests/phone.test.cjs
       - name: Check remote UI and AVPlay integration
         env:
           NODE_PATH: /tmp/tv-browser/node_modules
@@ -101,7 +102,7 @@ jobs:
         with:
           name: samsung-widget
           path: |
-            dist/TV-Player-Samsung-0.9.0-unsigned.wgt
+            dist/TV-Player-Samsung-0.9.1-unsigned.wgt
             TV-INSTALL.md
       - uses: actions/upload-artifact@v4
         if: always()
