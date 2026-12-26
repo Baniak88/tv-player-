@@ -49,3 +49,10 @@ test('picons are matched by station name, never across countries',()=>{
   for(const [name,file] of [['PL| CANAL+ FILM HD','cf.png'],['PL-VIP| CANAL+ FILM RAW','cf.png'],['CANAL+ FILM FHD+','cf.png'],['WARNER TV \u1da0\u1d34\u1d30','w.png'],['PL| TNT HD','w.png'],['TNT SPORTS','ts.png'],['PL| TV PULS (NA)','p.png'],['PULS 2 HD PL','p2.png'],['PL| WARNER','w.png']])assert.equal(find(name),file,name);
   assert.equal(find('UK| TNT'),'');assert.equal(find('TNT','UK| MOVIES'),'');assert.equal(find('PL| ALE KINO+'),'');assert.equal(C.picon(null,{name:'TVN',kind:'tv'}),'');
 });
+test('UK and US channels get logos of their own country',()=>{
+  const window={};new Function('window',require('node:fs').readFileSync(require('node:path').join(__dirname,'../picons-en.js'),'utf8'))(window);
+  const find=(name,group='')=>C.worldPicon(window.TVPicons,{name,group,kind:'tv'}),same=(a,b)=>{assert(find(a).length,a);assert.deepEqual(find(a),find(b),a);};
+  same('UK: BBC ONE LONDON HD','UK| BBC ONE');same('GB - ITV1','UK| ITV 1 FHD');same('UK| SKY SP F1 HD','UK| SKY SPORTS F1');same('USA| HBO EAST','US| HBO');same('US| ID','US| INVESTIGATION DISCOVERY');assert.deepEqual(find('BBC TWO','UK| ENTERTAINMENT'),find('UK| BBC TWO'));
+  for(const [name,group] of [['PL| AMC',''],['PL| AMC','UK| MOVIES'],['BBC ONE',''],['UK| NO SUCH STATION',''],['DE| ESPN','US| SPORT']])assert.deepEqual(find(name,group),[],name);
+  assert(find('US| ESPN').every(l=>/^https:/.test(l.url)));
+});

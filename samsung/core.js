@@ -85,7 +85,21 @@
     var land=PREFIX.exec(String(channel.name||'').trim())||PREFIX.exec(String(channel.group||'').trim());if(!map||channel.kind!=='tv'||land&&!/^(pl|pol)$/i.test(land[1]))return'';
     var key=piconKey(channel.name),short=loosen(key);return map[key]||short&&map['~'+short]||'';
   }
+  /** Country of a channel by its own prefix, then by its bouquet: "UK| BBC ONE", "USA: ESPN", "GB - ITV1". */
+  function country(channel){
+    var own=PREFIX.exec(String(channel.name||'').trim()),texts=own?[channel.name]:[channel.name,channel.group],code='';
+    texts.some(function(text){var m=/^[\s|\[(]*(united kingdom|great britain|england|united states|[a-z]{2,3})(?=[\s|\])│┃:_-])/i.exec(String(text||'').trim()),hit=m&&{uk:'UK',gb:'UK',eng:'UK','united kingdom':'UK','great britain':'UK',england:'UK',us:'US',usa:'US','united states':'US'}[m[1].toLowerCase()];if(hit)code=hit;else if(PREFIX.test(String(text||'').trim()))code='other';return!!code;});return code;
+  }
+  function english(key){return key.replace(/^the/,'').replace(/(?:east|west|eastern|pacific|london|usa|us|uk|gb)$/,'').replace(/(?:tv|television|channel|network)$/,'');}
+  /** Logos of UK and US stations from the bundled list: [{url,width,height}], best first. */
+  function worldPicon(data,channel){
+    var land=channel.kind==='tv'?country(channel):'';if(!data||land!=='UK'&&land!=='US')return[];var names=data[land];
+    if(!data['~'+land]){var loose=data['~'+land]=Object.create(null);Object.keys(names).forEach(function(key){var short=english(key);if(short.length<2)return;loose[short]=loose[short]===undefined||loose[short]===names[key]?names[key]:-1;});}
+    var name=String(channel.name).replace(/^[\s|\[(]*(?:united kingdom|great britain|england|united states|uk|gb|eng|usa|us)(?:[\s|\])│┃:_-]+)(?:vip[\s|\])│┃:_-]+)?(?=\S)/i,'').replace(/\bsky sp\b/i,'Sky Sports'),key=piconKey(name),short=english(key),at=Object.prototype.hasOwnProperty.call(names,key)?names[key]:data['~'+land][key];
+    if(at===undefined||at<0)at=Object.prototype.hasOwnProperty.call(names,short)?names[short]:data['~'+land][short];if(at===undefined||at<0)return[];
+    return data.logos[at].split(' ').map(function(text){if(text.slice(0,2)==='w:')return{url:'https://upload.wikimedia.org/wikipedia/'+text.slice(2)};if(text.slice(0,2)!=='i:')return{url:text};var part=text.slice(2).split(',');return{url:'https://i.imgur.com/'+part[0],width:+part[1],height:+part[2]};});
+  }
   function replayable(channel,program,now){return channel.kind==='tv'&&channel.days>0&&program.start<now&&now-program.start<channel.days*86400;}
   function replay(account,streamId,program,now){var stamp=(program.serverStart||new Date(program.start*1000+(account.offset||0)).toISOString()).slice(0,16).replace(/[ T]/,':').replace(/(\d\d):(\d\d)$/,'$1-$2'),minutes=Math.max(1,Math.ceil((Math.min(program.end,now)-program.start)/60));return base(account.server)+'timeshift/'+encodeURIComponent(account.user)+'/'+encodeURIComponent(account.password)+'/'+minutes+'/'+stamp+'/'+streamId+'.m3u8';}
-  return{separator:separator,newest:newest,adult:function(c){return ADULT.test(c.group)||ADULT.test(c.name);},panel:panel,sections:sections,label:label,twin:twin,feedIcon:feedIcon,piconIndex:piconIndex,picon:picon,link:link,details:details,length:length,position:position,nowNext:nowNext,sortTitles:sortTitles,station:station,XmltvParser:XmltvParser,guideKeys:guideKeys,feedPrograms:feedPrograms,replayable:replayable,replay:replay,http:http,base:base,api:api,classify:classify,M3uParser:M3uParser,categories:categories,catalog:catalog,programmes:programmes,episodes:episodes,guide:guide,clock:clock,summary:summary};
+  return{separator:separator,newest:newest,adult:function(c){return ADULT.test(c.group)||ADULT.test(c.name);},panel:panel,sections:sections,label:label,twin:twin,feedIcon:feedIcon,piconIndex:piconIndex,picon:picon,piconKey:piconKey,worldPicon:worldPicon,country:country,link:link,details:details,length:length,position:position,nowNext:nowNext,sortTitles:sortTitles,station:station,XmltvParser:XmltvParser,guideKeys:guideKeys,feedPrograms:feedPrograms,replayable:replayable,replay:replay,http:http,base:base,api:api,classify:classify,M3uParser:M3uParser,categories:categories,catalog:catalog,programmes:programmes,episodes:episodes,guide:guide,clock:clock,summary:summary};
 });
