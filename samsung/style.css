@@ -15,6 +15,12 @@ small{color:#adc0d2;font-size:20px}
 #backdrop{position:fixed;top:0;left:0;right:0;bottom:0;overflow:hidden;background:radial-gradient(ellipse at 43% -14%,#155471 0%,rgba(10,48,73,.9) 29%,rgba(10,48,73,0) 67%),linear-gradient(#051829,#040912 82%)}
 #backdrop-art{position:absolute;top:0;left:0;width:192px;height:108px;object-fit:cover;filter:blur(5px);transform:scale(10.6);transform-origin:0 0;opacity:.2}
 
+/* Start page: the picture of the focused title melts into the background on its left and bottom. */
+#hero-art{position:absolute;top:0;right:0;width:74%;height:76%;object-fit:cover;object-position:50% 22%;opacity:0;transition:opacity .35s ease-out;-webkit-mask-image:radial-gradient(ellipse 100% 100% at 100% 0,#000 38%,transparent 98%);mask-image:radial-gradient(ellipse 100% 100% at 100% 0,#000 38%,transparent 98%)}
+#hero-art.on{opacity:1}
+#hero-shade{position:absolute;top:0;left:0;right:0;height:16%;opacity:0;transition:opacity .35s ease-out;background:linear-gradient(rgba(3,9,18,.82),rgba(3,9,18,0))}
+#hero-shade.on{opacity:1}
+
 button,input,select{font:inherit}
 button{border:2px solid rgba(255,255,255,.09);background:rgba(255,255,255,.1);border-radius:13px;color:#fff;padding:16px 26px;cursor:pointer;min-height:60px;text-align:left}
 button:hover{background:rgba(255,255,255,.17)}
@@ -337,6 +343,27 @@ footer{height:44px;flex-shrink:0;display:flex;align-items:center;justify-content
 #playback-status{position:absolute;left:50%;bottom:455px;max-width:1500px;transform:translateX(-50%);padding:12px 30px;border-radius:28px;background:rgba(6,18,31,.93);color:#ffce45;font-size:25px;line-height:34px;text-align:center}
 #playback-status:empty{display:none}
 
+/* The focused title in large; its height never changes, so the shelves below stay still. */
+.stage{padding-top:0}
+.hero{position:relative;flex-shrink:0;display:flex;height:404px;padding-bottom:26px}
+.hero-copy{display:flex;flex-direction:column;justify-content:flex-end;width:980px}
+.hero-head{display:flex;align-items:center;height:34px;line-height:34px}
+.hero-kind{font-size:23px;font-weight:600;color:#ffce45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hero .live-chip{margin:0 16px 0 0;padding:6px 13px;font-size:15px;line-height:18px}
+.hero .mark{margin-left:12px;padding:2px 9px;font-size:15px}
+.hero h1{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;flex-shrink:0;margin:12px 0 2px;padding-bottom:8px;font-size:66px;line-height:74px;font-weight:800;letter-spacing:-2px;text-shadow:0 1px 3px rgba(3,9,18,.5)}
+.hero h1.long{font-size:50px;line-height:58px;letter-spacing:-1.2px}
+.hero-facts{min-height:34px;font-size:24px;line-height:34px;color:#e3edf5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 10px rgba(3,9,18,.8)}
+.hero .progress{flex-shrink:0;width:420px;height:6px;margin-top:14px}
+.hero-plot{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;min-height:0;max-height:70px;margin-top:12px;font-size:24px;line-height:35px;color:#c1d0dd;text-shadow:0 1px 10px rgba(3,9,18,.8)}
+.hero-side{flex:1;display:flex;align-items:flex-end;justify-content:flex-end}
+.hero-side .logo{width:440px;height:240px;margin:0 20px 34px 0;background:transparent}.hero-side .letters{display:none}
+.stage .photo .live-chip{display:none}
+.stage .show:not(.pictured) .info .logo{display:none}
+.hero-poster{height:340px;max-width:460px;border-radius:20px;box-shadow:0 14px 50px rgba(0,0,0,.55)}
+.stage .shelves{margin-left:-24px;padding-left:24px}
+.stage .shelf-row>button{transition:transform .16s ease-out}
+.stage .shelf-row>button:focus{z-index:2;transform:scale(1.04)}
 /* 1280-wide panels and browsers */
 @media(max-width:1400px){
   body{font-size:17px}h1{font-size:35px}h2{font-size:23px}small{font-size:14px}
