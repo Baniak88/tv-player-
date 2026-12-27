@@ -117,14 +117,20 @@
   /** Country of a channel by its own prefix, then by its bouquet: "UK| BBC ONE", "USA: ESPN", "GB - ITV1". */
   function country(channel){
     var own=PREFIX.exec(String(channel.name||'').trim()),texts=own?[channel.name]:[channel.name,channel.group],code='';
-    texts.some(function(text){var m=/^[\s|\[(]*(united kingdom|great britain|england|united states|[a-z]{2,3})(?=[\s|\])│┃:_-])/i.exec(String(text||'').trim()),hit=m&&{uk:'UK',gb:'UK',eng:'UK','united kingdom':'UK','great britain':'UK',england:'UK',us:'US',usa:'US','united states':'US'}[m[1].toLowerCase()];if(hit)code=hit;else if(PREFIX.test(String(text||'').trim()))code='other';return!!code;});return code;
+    texts.some(function(text){var m=/^[\s|\[(]*(united kingdom|great britain|england|united states|[a-z]{2,3})(?=[\s|\])│┃:_-])/i.exec(String(text||'').trim()),hit=m&&{uk:'UK',gb:'UK',en:'UK',eng:'UK','united kingdom':'UK','great britain':'UK',england:'UK',us:'US',usa:'US','united states':'US'}[m[1].toLowerCase()];if(hit)code=hit;else if(PREFIX.test(String(text||'').trim()))code='other';return!!code;});return code;
   }
   function english(key){return key.replace(/^the/,'').replace(/(?:east|west|eastern|pacific|london|usa|us|uk|gb)$/,'').replace(/(?:tv|television|channel|network)$/,'');}
-  /** Logos of UK and US stations from the bundled list: [{url,width,height}], best first. */
+  /** Logos of UK and US stations from the bundled list: [{url,width,height}], best first. "EN|" names the language, so both lists count. */
   function worldPicon(data,channel){
-    var land=channel.kind==='tv'?country(channel):'';if(!data||land!=='UK'&&land!=='US')return[];var names=data[land];
+    var land=channel.kind==='tv'?country(channel):'';if(!data||land!=='UK'&&land!=='US')return[];
+    var prefix=PREFIX.exec(String(channel.name||'').trim())||PREFIX.exec(String(channel.group||'').trim()),lands=prefix&&/^en$/i.test(prefix[1])?['UK','US']:[land],names=[channel.name],half=/^(.*[a-z]{4}.*?)\s*\/\s*[a-z]{4}/i.exec(channel.name),found=[];
+    // "Sky Cinema Drama/Christmas" is one station with a seasonal name.
+    if(half)names.push(half[1]);names.some(function(name){return lands.some(function(code){found=stationLogos(data,code,name);return found.length>0;});});return found;
+  }
+  function stationLogos(data,land,title){
+    var names=data[land];
     if(!data['~'+land]){var loose=data['~'+land]=Object.create(null);Object.keys(names).forEach(function(key){var short=english(key);if(short.length<2)return;loose[short]=loose[short]===undefined||loose[short]===names[key]?names[key]:-1;});}
-    var name=String(channel.name).replace(/^[\s|\[(]*(?:united kingdom|great britain|england|united states|uk|gb|eng|usa|us)(?:[\s|\])│┃:_-]+)(?:vip[\s|\])│┃:_-]+)?(?=\S)/i,'').replace(/\bsky sp\b/i,'Sky Sports'),key=piconKey(name),short=english(key),at=Object.prototype.hasOwnProperty.call(names,key)?names[key]:data['~'+land][key];
+    var name=String(title).replace(/^[\s|\[(]*(?:united kingdom|great britain|england|united states|uk|gb|eng|en|usa|us)(?:[\s|\])│┃:_-]+)(?:vip[\s|\])│┃:_-]+)?(?=\S)/i,'').replace(/\bsky sp\b/i,'Sky Sports'),key=piconKey(name),short=english(key),at=Object.prototype.hasOwnProperty.call(names,key)?names[key]:data['~'+land][key];
     if(at===undefined||at<0)at=Object.prototype.hasOwnProperty.call(names,short)?names[short]:data['~'+land][short];if(at===undefined||at<0)return[];
     return data.logos[at].split(' ').map(function(text){if(text.slice(0,2)==='w:')return{url:'https://upload.wikimedia.org/wikipedia/'+text.slice(2)};if(text.slice(0,2)!=='i:')return{url:text};var part=text.slice(2).split(',');return{url:'https://i.imgur.com/'+part[0],width:+part[1],height:+part[2]};});
   }

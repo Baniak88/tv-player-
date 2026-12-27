@@ -54,6 +54,7 @@ test('UK and US channels get logos of their own country',()=>{
   const find=(name,group='')=>C.worldPicon(window.TVPicons,{name,group,kind:'tv'}),same=(a,b)=>{assert(find(a).length,a);assert.deepEqual(find(a),find(b),a);};
   same('UK: BBC ONE LONDON HD','UK| BBC ONE');same('GB - ITV1','UK| ITV 1 FHD');same('UK| SKY SP F1 HD','UK| SKY SPORTS F1');same('USA| HBO EAST','US| HBO');same('US| ID','US| INVESTIGATION DISCOVERY');assert.deepEqual(find('BBC TWO','UK| ENTERTAINMENT'),find('UK| BBC TWO'));
   for(const [name,group] of [['PL| AMC',''],['PL| AMC','UK| MOVIES'],['BBC ONE',''],['UK| NO SUCH STATION',''],['DE| ESPN','US| SPORT']])assert.deepEqual(find(name,group),[],name);
+  same('EN| AMC +','UK| AMC');same('EN| ESPNEWS','US| ESPNEWS');same('EN| BBC ONE HD','UK| BBC ONE');same('UK| SKY CINEMA DRAMA/CHRISTMAS HEVC HD','UK| SKY CINEMA DRAMA');for(const name of ['EN| CHRISTMAS CARTOONS','EN| CHRISTMAS HOLIDAY WARS','US| 24/7 FRIENDS','PL| SPORT/AMC'])assert.deepEqual(find(name),[],name);
   assert(find('US| ESPN').every(l=>/^https:/.test(l.url)));
 });
 test('year and rating come from the provider and order the titles',()=>{const account={server:'https://example.com',user:'u',password:'p'},rows=C.catalog([{stream_id:1,name:'Stary',year:'1970',rating:'9.1'},{stream_id:2,name:'Nowy',releaseDate:'2025-02-01',rating:7},{stream_id:3,name:'Bez danych'}],[],account,'movie'),names=mode=>C.sortTitles(rows,mode).map(c=>c.name);assert.deepEqual(names('year'),['Nowy','Stary','Bez danych']);assert.deepEqual(names('rating'),['Stary','Nowy','Bez danych']);});
