@@ -270,7 +270,7 @@ public final class TvActivity extends Activity {
         if(hero==null) return;
         if(channel==null) hero.show("Pokaż wszystkie",row.startsWith("home-")?"":row);
         else if(channel.kind().equals("shortcut")) hero.show("Wybierz coś na dziś",(channel.group().isEmpty()?"":channel.group()+"  ·  ")+TvShelfView.shortcutLine(channel.url()));
-        else hero.show(channel.name(),(channel.kind().equals("series")?"Serial":"Film")+(channel.group().isEmpty()?"":" · "+channel.group()));
+        else { String part=onlyFavorites && channel.kind().equals("series")?savedSeries(channel).describe(favorites):""; hero.show(channel.name(),(channel.kind().equals("series")?"Serial":"Film")+(channel.group().isEmpty()?"":" · "+channel.group())+(part.isEmpty()?"":" · ★ "+part)); }
     }
     private void loadHomePreviews() {
         final int request=++homeRequest;
@@ -350,7 +350,7 @@ public final class TvActivity extends Activity {
             if(ready!=null) { runOnUiThread(() -> { if(isDestroyed() || request!=generation || epoch!=sourceEpoch) return; busy=false; applyCatalog(ready); }); return; }
             try {
                 List<Channel> loaded=catalogs.get(kind);
-                if(loaded==null) loaded=new LibraryStore(this).loadSection(kind,favorites);
+                if(loaded==null) { Set<String> stars=new HashSet<>(); loaded=new LibraryStore(this).loadSection(kind,stars); runOnUiThread(() -> favorites.addAll(stars)); }
                 // M3U playlists from Xtream panels often omit series; fetch them from the panel once and keep them in the library.
                 // Checked once per source and app start when the saved series look incomplete (fewer than 3 categories).
                 if(kind.equals("series") && M3uSeries.groups(loaded)<3 && account!=null && account.type().equals("m3u") && !panelSeriesChecked) {
@@ -678,7 +678,11 @@ public final class TvActivity extends Activity {
             }
         }); bouquets.setSelection(group.isEmpty()?0:Math.max(0,groups.indexOf(group)+1)); updateAndroidCategories(); filter(); if(pendingLocation==null) ui.post(() -> rebinding=false);
     }
+    /** Seasons of the open playlist series that are on the list as a whole. */
+    private Set<Integer> openSeriesSaved;
     private void filter() {
+        partlySaved=SavedSeries.partly(favorites); openSeriesSaved=null;
+        if(!seriesTitle.isEmpty()) { SavedSeries open=openSeries(); openSeriesSaved=new HashSet<>(); for(Channel channel:items) { int season=TvCatalog.season(channel); if(open.season(favorites,season)) openSeriesSaved.add(season); } }
         if(home) return;
         updateAndroidCategories();
         TvBrowseState anchor=pendingLocation!=null?pendingLocation:location(); boolean firstFocus=shelves!=null && shelves.selected()==null;
@@ -704,15 +708,28 @@ public final class TvActivity extends Activity {
     }
     private Channel selected() { if(home || shown.isEmpty()) return null; if(shelves!=null) return shelves.selected(); if(list==null || posters==null) return null; int index=contentView().getSelectedItemPosition(); return index>=0 && index<shown.size()?shown.get(index):null; }
     private void options(Channel channel) {
-        List<String> actions=new ArrayList<>(); if(channel.kind().equals("movie")) actions.add("Szczegóły filmu"); actions.add(channel.kind().equals("series")?"Odcinki":"Odtwórz"); if(channel.kind().equals("tv")) actions.add("Program TV i archiwum"); actions.add(isFavorite(channel)?"Usuń z ulubionych":"Dodaj do ulubionych");
-        new Ui.Dialog(this).setTitle(channel.name()).setItems(actions.toArray(new String[0]),(d,index) -> { String action=actions.get(index); if(action.contains("ulubionych")) favorite(channel); else if(action.startsWith("Program")) GuideDialog.open(this,channel,worker,this::play); else if(action.equals("Odtwórz")) play(channel); else select(channel); }).setNegativeButton("Zamknij",null).show();
+        List<String> actions=new ArrayList<>(); if(channel.kind().equals("movie")) actions.add("Szczegóły filmu"); actions.add(channel.kind().equals("series")?"Odcinki":"Odtwórz"); if(channel.kind().equals("tv")) actions.add("Program TV i archiwum"); boolean episode=!seriesTitle.isEmpty() && channel.kind().equals("episode");
+        actions.add(isFavorite(channel)?"Usuń z ulubionych":"Dodaj do ulubionych"); final int season=TvCatalog.season(channel);
+        if(episode) { actions.add(openSeries().season(favorites,season)?"Usuń sezon z Mojej listy":"Dodaj cały sezon do Mojej listy"); actions.add(openSeries().whole(favorites)?"Usuń cały serial z Mojej listy":"Dodaj cały serial do Mojej listy"); }
+        else if(channel.kind().equals("series") && isFavorite(channel) && !favorites.contains(channel.url())) actions.add("Dodaj cały serial do Mojej listy");
+        new Ui.Dialog(this).setTitle(channel.name()).setItems(actions.toArray(new String[0]),(d,index) -> { String action=actions.get(index); if(action.contains("ulubionych")) favorite(channel); else if(action.contains("sezon")) { openSeries().toggleSeason(favorites,season); favoritesChanged(); } else if(action.contains("cały serial")) { (episode?openSeries():savedSeries(channel)).toggleSeries(favorites); favoritesChanged(); } else if(action.startsWith("Program")) GuideDialog.open(this,channel,worker,this::play); else if(action.equals("Odtwórz")) play(channel); else select(channel); }).setNegativeButton("Zamknij",null).show();
     }
     private void favorite(Channel channel) {
-        if(isFavorite(channel)) { favorites.remove(channel.url()); List<Channel> episodes=seriesFolders.get(channel.url()); if(episodes!=null) for(Channel episode:episodes) favorites.remove(episode.url()); } else favorites.add(channel.url()); final Set<String> saved=new HashSet<>(favorites);
+        if(!seriesTitle.isEmpty()) openSeries().toggleEpisode(favorites,new SavedSeries.Part(TvCatalog.season(channel),channel.url()));
+        else if(isFavorite(channel)) { if(channel.kind().equals("series")) savedSeries(channel).remove(favorites); else favorites.remove(channel.url()); } else favorites.add(channel.url());
+        favoritesChanged();
+    }
+    private SavedSeries savedSeries(Channel series) { return SavedSeries.of(series.url(),seriesFolders.get(series.url())); }
+    /** The playlist series whose episodes are on the screen. */
+    private SavedSeries openSeries() { return SavedSeries.of(seriesFolderUrl,seriesFolders.get(seriesFolderUrl)); }
+    private Set<String> partlySaved=Collections.emptySet();
+    private void favoritesChanged() {
+        final Set<String> saved=new HashSet<>(favorites); LibraryStore.favoritesChanged(saved);
         worker.execute(() -> { try { new LibraryStore(this).saveFavorites(saved); } catch(Exception ignored) {} }); filter();
     }
     private boolean isFavorite(Channel channel) {
-        if(favorites.contains(channel.url())) return true;
+        if(favorites.contains(channel.url()) || partlySaved.contains(channel.url())) return true;
+        if(!seriesTitle.isEmpty() && channel.kind().equals("episode") && openSeriesSaved!=null) return openSeriesSaved.contains(TvCatalog.season(channel));
         List<Channel> episodes=seriesFolders.get(channel.url()); if(episodes!=null) for(Channel episode:episodes) if(favorites.contains(episode.url())) return true;
         return false;
     }
@@ -736,6 +753,7 @@ public final class TvActivity extends Activity {
     private void closeLocalSeries() { TvBrowseState parent=parentLocation; if(parent!=null) restoreLocation(parent); else { seriesTitle=""; seriesFolderUrl=""; parentLocation=null; items=seriesRootItems==null?new ArrayList<>():seriesRootItems; group=""; showCatalog(); rebuildGroups(); } }
     private void play(Channel channel) {
         rememberLocation(); Intent intent=new Intent(this,PlayerActivity.class).putExtra("television",true).putExtra("url",channel.url()).putExtra("name",channel.name()).putExtra("kind",channel.kind()).putExtra("group",channel.group()).putExtra("logo",channel.logo()).putExtra("guide",channel.guideUrl()).putExtra("epgId",channel.epgId()).putExtra("days",channel.archiveDays()).putExtra("timezone",channel.timezone());
+        if(channel.kind().equals("episode") && !seriesTitle.isEmpty() && seriesFolders.containsKey(seriesFolderUrl)) intent.putExtra("episodes_session",EpisodeQueue.remember(seriesFolders.get(seriesFolderUrl))).putExtra("episodes_series",seriesFolderUrl);
         if(channel.kind().equals("tv")) {
             intent.putExtra("navigation_session",LiveChannelQueue.remember(shown,channel.url())).putExtra("navigation_scope",true).putExtra("navigation_group",group).putExtra("navigation_query",query).putExtra("navigation_favorites",onlyFavorites);
             if(livePreview!=null && channel.url().equals(livePreview.selectedUrl())) { fullscreenToken=livePreview.handoff(); intent.putExtra("playback_handoff",fullscreenToken).putExtra("return_preview",true); startActivityForResult(intent,LIVE_FULLSCREEN); return; }

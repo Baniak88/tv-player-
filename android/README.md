@@ -10,4 +10,4 @@ Verification: shared JVM tests, Android Lint, original TV source fingerprint, si
 
 The rotation cases run with system auto-rotate disabled and inject actual accelerometer vectors through the emulator console. The CI-only `scripts/android-rotation-server.py` bridge listens on host loopback, reached by the emulator at `10.0.2.2:8769`; the smoke script starts and stops it. Tests do not force Activity orientation or change the user rotation to simulate a physical turn. They also verify a searchable M3U bouquet list, return from playback, and an open options dialog rotating without clipping.
 
-Build with `gradle :android:assembleDebug :android:assembleDebugAndroidTest`. The preview APK is `android/build/outputs/apk/debug/android-debug.apk`. Changes in this module are not included in the Fire Stick APK.
+Build with `gradle :android:assembleDebug :android:assembleRelease :android:assembleDebugAndroidTest`. The published APK is `android/build/outputs/apk/release/android-release.apk` (not debuggable); the debug APK is only for the emulator tests. Changes in this module are not included in the Fire Stick APK.

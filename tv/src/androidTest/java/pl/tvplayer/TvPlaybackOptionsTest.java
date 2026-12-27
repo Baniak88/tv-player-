@@ -33,7 +33,7 @@ public class TvPlaybackOptionsTest {
         for(Tracks.Group group:player.getCurrentTracks().getGroups()) if(group.getType()==type) for(int i=0;i<group.length;i++) if(group.isTrackSelected(i) && language.equals(group.getTrackFormat(i).language)) return true;
         return false;
     }
-    @After public void cleanup() { close(archive); close(activity); context().getSharedPreferences("playback-network",0).edit().clear().commit(); }
+    @After public void cleanup() { close(archive); close(activity); context().getSharedPreferences("playback-network",0).edit().clear().commit(); context().getSharedPreferences("playback-tracks",0).edit().clear().commit(); }
     @Test public void realAudioSubtitlesSeekRestartAndBufferChangeWork() throws Exception {
         byte[] media=asset("multitrack.mkv");
         try(MockWebServer server=new MockWebServer()) {

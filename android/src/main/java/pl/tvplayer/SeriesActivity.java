@@ -29,7 +29,8 @@ public final class SeriesActivity extends Activity {
     private int selectedSeason;
     private ListView list;
     private LinearLayout header;
-    private Button play,star;
+    private Button play,star,seasonStar;
+    private SavedSeries saved;
     private TextView playHint;
     private BaseAdapter adapter;
     private List<SeriesDetails.Episode> episodes=Collections.emptyList();
@@ -74,7 +75,7 @@ public final class SeriesActivity extends Activity {
     private Button back() { Button back=button("‹"); back.setTextSize(30); back.setContentDescription("Wróć do seriali"); back.setOnClickListener(v -> finish()); return back; }
     private void loading() { header.removeAllViews(); header.setPadding(dp(20),dp(wideDetails()?16:68),dp(20),dp(20)); if(television) header.addView(back(),new LinearLayout.LayoutParams(dp(48),dp(48))); TextView title=text(SeriesDetails.cleanSeriesTitle(source.name()),26,Ui.TEXT); title.setPadding(0,dp(28),0,dp(20)); header.addView(title); ProgressBar spinner=new ProgressBar(this); header.addView(spinner,new LinearLayout.LayoutParams(dp(44),dp(44))); header.addView(text("Wczytywanie serialu…",16,Ui.MUTED)); }
     private void load() {
-        worker.execute(() -> { try { Set<String> saved=new LibraryStore(this).loadFavorites(); runOnUiThread(() -> { if(!isDestroyed()) { favorites.clear(); favorites.addAll(saved); favoritesReady=true; updateProgress(); } }); } catch(Exception ignored) {} });
+        worker.execute(() -> { try { Set<String> saved=new LibraryStore(this).loadFavorites(); runOnUiThread(() -> { if(!isDestroyed()) { favorites.clear(); favorites.addAll(saved); favoritesReady=true; updateProgress(); adapter.notifyDataSetChanged(); } }); } catch(Exception ignored) {} });
         Cached cached; synchronized(CACHE) { cached=CACHE.get(source.url()); }
         final Cached memory=cached!=null && cached.until()>System.currentTimeMillis()?cached:null;
         network.execute(() -> {
@@ -91,7 +92,7 @@ public final class SeriesActivity extends Activity {
     private void remember(SeriesDetails value) { synchronized(CACHE) { CACHE.put(source.url(),new Cached(value,System.currentTimeMillis()+900000)); while(CACHE.size()>20) CACHE.remove(CACHE.keySet().iterator().next()); } }
     private void applyDetails(SeriesDetails value) {
         List<SeriesDetails.Episode> items=value.allEpisodes(); Map<String,WatchProgress.Entry> progress=WatchProgress.readEntries(this,items);
-        runOnUiThread(() -> { if(isDestroyed()) return; int first=list.getFirstVisiblePosition(),top=list.getChildAt(0)==null?0:list.getChildAt(0).getTop(); boolean preserve=loaded; details=value; allEpisodes=items; progressEntries=progress; loaded=true; render(); if(preserve) list.setSelectionFromTop(first,top); });
+        runOnUiThread(() -> { if(isDestroyed()) return; int first=list.getFirstVisiblePosition(),top=list.getChildAt(0)==null?0:list.getChildAt(0).getTop(); boolean preserve=loaded; details=value; saved=SavedSeries.of(source.url(),value); allEpisodes=items; progressEntries=progress; loaded=true; render(); if(preserve) list.setSelectionFromTop(first,top); });
     }
     private void selectSeason(int index) {
         if(details==null || index==selectedSeason || index<0 || index>=details.seasons().size()) return;
@@ -136,7 +137,11 @@ public final class SeriesActivity extends Activity {
         TextView brand=text(Ui.BRAND,12,Ui.ACCENT); brand.setVisibility(View.GONE); brand.setTypeface(null,Typeface.BOLD); FrameLayout.LayoutParams brandSize=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.RIGHT); brandSize.rightMargin=dp(18); brandSize.topMargin=dp(26); hero.addView(brand,brandSize);
         LinearLayout seasonBar=new LinearLayout(this); seasonBar.setPadding(dp(wide?48:18),dp(16),dp(wide?48:18),dp(8)); seasonBar.setGravity(Gravity.CENTER_VERTICAL);
         TextView label=text("Odcinki",wide?24:20,Ui.TEXT); label.setTypeface(null,Typeface.BOLD); seasonBar.addView(label,new LinearLayout.LayoutParams(0,-2,1));
-        seasonButton=null;
+        seasonButton=null; seasonStar=null;
+        if(details.seasons().size()>1) {
+            seasonStar=button("☆"); seasonStar.setTextColor(Ui.TEXT); seasonStar.setPadding(dp(8),0,dp(8),0); seasonStar.setBackground(Look.states(Look.frame(this,24,0x33FFFFFF),Ui.shape(this,0x4DFFFFFF,24,0),Look.glass(this,24))); seasonStar.setOnClickListener(v -> favoriteSeason());
+            LinearLayout.LayoutParams starSize=new LinearLayout.LayoutParams(dp(wideDetails()?190:48),dp(48)); starSize.rightMargin=dp(10); seasonBar.addView(seasonStar,starSize);
+        }
         if(!details.seasons().isEmpty()) {
             selectedSeason=Math.max(0,Math.min(selectedSeason,details.seasons().size()-1));
             if(!wide) {
@@ -158,18 +163,23 @@ public final class SeriesActivity extends Activity {
             episodes=details.seasons().get(selectedSeason).episodes();
         } else { episodes=Collections.emptyList(); }
         header.addView(seasonBar);
+        if(wideDetails() && !details.seasons().isEmpty()) { TextView hint=text("Przytrzymaj OK na odcinku, aby dodać go do Mojej listy",13,Ui.MUTED); hint.setPadding(dp(48),0,dp(48),dp(10)); header.addView(hint); }
         if(episodes.isEmpty()) { TextView empty=text("Dostawca nie udostępnił odcinków tego serialu.",16,Ui.MUTED); empty.setPadding(dp(18),dp(16),dp(18),dp(24)); header.addView(empty); }
         adapter.notifyDataSetChanged(); updateProgress(); if(wide && next!=null) play.post(() -> play.requestFocus());
     }
     private void updateProgress() {
         if(details==null || play==null) return; next=WatchProgress.next(allEpisodes,progressEntries);
         WatchProgress.Entry current=next==null?new WatchProgress.Entry(0,0,0,false):entry(next); boolean continuing=next!=null && current.position()>=5000 && !current.completed();
-        play.setText(continuing?"▶  Kontynuuj":"▶  Odtwórz"); play.setEnabled(next!=null); playHint.setText(next==null?"":"Sezon "+next.season()+" · Odcinek "+next.number()+(fallbackTitle(next)?"":" · "+next.title())); star.setEnabled(favoritesReady); star.setText(favorites.contains(source.url())?"✓  Moja lista":"+  Moja lista");
+        play.setText(continuing?"▶  Kontynuuj":"▶  Odtwórz"); play.setEnabled(next!=null); playHint.setText(next==null?"":"Sezon "+next.season()+" · Odcinek "+next.number()+(fallbackTitle(next)?"":" · "+next.title())); star.setEnabled(favoritesReady); star.setText(favorites.contains(source.url())?"✓  Moja lista":"+  Moja lista"); star.setContentDescription(favorites.contains(source.url())?"Usuń cały serial z Mojej listy":"Dodaj cały serial do Mojej listy");
+        if(seasonStar!=null) {
+            boolean on=saved.season(favorites,season()); seasonStar.setEnabled(favoritesReady); seasonStar.setTextColor(on?Ui.STAR:Ui.TEXT); seasonStar.setTextSize(wideDetails()?15:20);
+            seasonStar.setText(!wideDetails()?(on?"★":"☆"):on?"★  Sezon na liście":"☆  Dodaj sezon"); seasonStar.setContentDescription(on?"Usuń sezon z Mojej listy":"Dodaj cały sezon do Mojej listy");
+        }
     }
     private WatchProgress.Entry entry(SeriesDetails.Episode episode) { return progressEntries.getOrDefault(episode.channel().url(),new WatchProgress.Entry(0,0,0,false)); }
     private boolean fallbackTitle(SeriesDetails.Episode episode) { return episode.title().equalsIgnoreCase("Odcinek "+episode.number()); }
     private static final class EpisodeRow {
-        LinearLayout row; ImageView image; ProgressBar progress; TextView name,metadata,plot; SeriesDetails.Episode bound; boolean wide;
+        LinearLayout row; ImageView image; ProgressBar progress; TextView name,metadata,plot,star; SeriesDetails.Episode bound; boolean wide;
     }
     private View episodeRow(SeriesDetails.Episode episode,View reused) {
         EpisodeRow holder;
@@ -184,15 +194,34 @@ public final class SeriesActivity extends Activity {
             holder.metadata=text("",wideDetails()?16:12,Ui.MUTED); holder.metadata.setPadding(0,dp(5),0,0); copy.addView(holder.metadata);
             holder.plot=text("",wideDetails()?16:13,Ui.MUTED); holder.plot.setMaxLines(3); holder.plot.setEllipsize(TextUtils.TruncateAt.END); holder.plot.setPadding(0,dp(7),0,0); copy.addView(holder.plot); holder.row.addView(copy,new LinearLayout.LayoutParams(0,-2,1));
             final EpisodeRow target=holder; holder.row.setOnClickListener(v -> { if(target.bound!=null) play(target.bound); });
+            // Touch: the star itself. Remote: hold OK or press Menu on the row, so moving through the list stays one press per episode.
+            holder.star=text("☆",24,Ui.MUTED); holder.star.setGravity(Gravity.CENTER); holder.star.setFocusable(false); holder.star.setOnClickListener(v -> { if(target.bound!=null) favoriteEpisode(target.bound); }); holder.row.addView(holder.star,new LinearLayout.LayoutParams(dp(48),dp(56)));
+            holder.row.setOnLongClickListener(v -> { if(target.bound!=null) episodeOptions(target.bound); return true; });
         }
+        boolean listed=favoritesReady && saved.episode(favorites,part(episode)); holder.star.setText(listed?"★":"☆"); holder.star.setTextColor(listed?Ui.STAR:Ui.MUTED); holder.star.setContentDescription(listed?"Usuń odcinek z Mojej listy":"Dodaj odcinek do Mojej listy");
         holder.bound=episode; holder.row.setContentDescription(fallbackTitle(episode)?episode.title():"Odcinek "+episode.number()+": "+episode.title()); holder.name.setText(fallbackTitle(episode)?episode.title():episode.number()+". "+episode.title());
         holder.image.setScaleType(episode.image().isEmpty()?ImageView.ScaleType.FIT_CENTER:ImageView.ScaleType.CENTER_CROP); int width=dp(wideDetails()?220:128); ImageLoader.get(this).load(episode.image().isEmpty()?details.cover():episode.image(),holder.image,width,width*9/16);
         WatchProgress.Entry progress=entry(episode); boolean watched=progress.duration()>0 && (progress.position()>0 || progress.completed()); holder.progress.setVisibility(watched?View.VISIBLE:View.GONE); holder.progress.setProgress(watched?(progress.completed()?1000:(int)Math.min(1000,progress.position()*1000/progress.duration())):0);
         String metadata=episode.durationSeconds()>0?Math.max(1,(episode.durationSeconds()+59)/60)+" min":""; if(progress.completed()) metadata+=(metadata.isEmpty()?"":" · ")+"Obejrzano"; else if(progress.position()>5000) metadata+=(metadata.isEmpty()?"":" · ")+"W trakcie";
         holder.metadata.setText(metadata); holder.metadata.setVisibility(metadata.isEmpty()?View.GONE:View.VISIBLE); holder.plot.setText(episode.overview()); holder.plot.setVisibility(episode.overview().isEmpty()?View.GONE:View.VISIBLE); return holder.row;
     }
-    private void play(SeriesDetails.Episode episode) { Channel channel=episode.channel(); startActivity(new Intent(this,PlayerActivity.class).putExtra("url",channel.url()).putExtra("name",channel.name()).putExtra("kind","episode").putExtra("television",television)); }
-    private void toggleFavorite() { if(!favorites.add(source.url())) favorites.remove(source.url()); updateProgress(); Set<String> saved=new HashSet<>(favorites); worker.execute(() -> { try { new LibraryStore(this).saveFavorites(saved); } catch(Exception e) { runOnUiThread(() -> { if(!isDestroyed()) Toast.makeText(this,"Nie udało się zapisać Mojej listy.",Toast.LENGTH_SHORT).show(); }); } }); }
+    private void play(SeriesDetails.Episode episode) { Channel channel=episode.channel(); startActivity(new Intent(this,PlayerActivity.class).putExtra("url",channel.url()).putExtra("name",channel.name()).putExtra("kind","episode").putExtra("television",television)
+        .putExtra("episodes_session",EpisodeQueue.remember(EpisodeQueue.channels(allEpisodes))).putExtra("episodes_series",source.url())); }
+    private int season() { return details.seasons().get(Math.max(0,Math.min(selectedSeason,details.seasons().size()-1))).number(); }
+    private SavedSeries.Part part(SeriesDetails.Episode episode) { return new SavedSeries.Part(episode.season(),SavedSeries.key(source.url(),episode.season(),episode.channel().url())); }
+    private void favoriteSeason() { if(!favoritesReady || saved==null) return; boolean on=saved.toggleSeason(favorites,season()); favoritesChanged(on?"Dodano cały sezon do Mojej listy":"Usunięto sezon z Mojej listy"); }
+    private void favoriteEpisode(SeriesDetails.Episode episode) { if(!favoritesReady || saved==null) return; boolean on=saved.toggleEpisode(favorites,part(episode)); favoritesChanged(on?"Dodano odcinek do Mojej listy":"Usunięto odcinek z Mojej listy"); }
+    private void episodeOptions(SeriesDetails.Episode episode) {
+        if(!favoritesReady || saved==null) return; List<String> actions=new ArrayList<>(); actions.add("Odtwórz"); actions.add(saved.episode(favorites,part(episode))?"Usuń odcinek z Mojej listy":"Dodaj odcinek do Mojej listy");
+        if(details.seasons().size()>1) actions.add(saved.season(favorites,season())?"Usuń sezon z Mojej listy":"Dodaj cały sezon do Mojej listy"); actions.add(saved.whole(favorites)?"Usuń cały serial z Mojej listy":"Dodaj cały serial do Mojej listy");
+        new Ui.Dialog(this).setTitle(EpisodeQueue.label(episode.channel().name())).setItems(actions.toArray(new String[0]),(dialog,index) -> { String action=actions.get(index); if(index==0) play(episode); else if(action.contains("odcinek")) favoriteEpisode(episode); else if(action.contains("sezon")) favoriteSeason(); else toggleFavorite(); }).setNegativeButton("Zamknij",null).show();
+    }
+    @Override public boolean onKeyUp(int code,KeyEvent event) {
+        View focused=getCurrentFocus(); if(code==KeyEvent.KEYCODE_MENU && focused!=null && focused.getTag() instanceof EpisodeRow && ((EpisodeRow)focused.getTag()).bound!=null) { episodeOptions(((EpisodeRow)focused.getTag()).bound); return true; }
+        return super.onKeyUp(code,event);
+    }
+    private void toggleFavorite() { if(!favoritesReady || saved==null) return; boolean on=saved.toggleSeries(favorites); favoritesChanged(on?"Dodano cały serial do Mojej listy":"Usunięto serial z Mojej listy"); }
+    private void favoritesChanged(String note) { updateProgress(); adapter.notifyDataSetChanged(); Toast.makeText(this,Ui.tr(note),Toast.LENGTH_SHORT).show(); Set<String> list=new HashSet<>(favorites); LibraryStore.favoritesChanged(list); worker.execute(() -> { try { new LibraryStore(this).saveFavorites(list); } catch(Exception e) { runOnUiThread(() -> { if(!isDestroyed()) Toast.makeText(this,"Nie udało się zapisać Mojej listy.",Toast.LENGTH_SHORT).show(); }); } }); }
     @Override protected void onResume() { super.onResume(); if(loaded) { final SeriesDetails current=details; final List<SeriesDetails.Episode> items=allEpisodes; worker.execute(() -> { Map<String,WatchProgress.Entry> latest=WatchProgress.readEntries(this,items); runOnUiThread(() -> { if(!isDestroyed() && details==current) { progressEntries=latest; updateProgress(); adapter.notifyDataSetChanged(); } }); }); } }
     @Override public void onConfigurationChanged(android.content.res.Configuration config) { super.onConfigurationChanged(config); if(details!=null) render(); }
     @Override protected void onDestroy() { client.cancelSeriesRequest(); network.shutdownNow(); worker.shutdown(); super.onDestroy(); }

@@ -735,7 +735,7 @@ public class MainActivity extends Activity {
                     for(Channel c:result) parts.computeIfAbsent(c.section(),key -> new ArrayList<>()).add(c);
                     for(Map.Entry<String,List<Channel>> part:parts.entrySet()) putSection(part.getKey(),Channel.withoutSeparators(part.getValue()));
                     loadedSections.addAll(Arrays.asList("tv","movie","series"));
-                    Set<String> urls = new HashSet<>(); for (Channel c : channels) urls.add(c.url()); favorites.retainAll(urls);
+                    Set<String> urls = new HashSet<>(); for (Channel c : channels) urls.add(c.url()); favorites.removeIf(saved -> !urls.contains(SavedSeries.base(saved)));
                     busy = false;
                     if (sectionIndex.getOrDefault(section, Collections.emptyList()).isEmpty()) {
                         for (String candidate : new String[]{"tv","movie","series"}) if (sectionIndex.containsKey(candidate)) { section = candidate; break; }
@@ -789,7 +789,7 @@ public class MainActivity extends Activity {
         }
     }
     private void persistFavorites() {
-        Set<String> snapshot=new HashSet<>(favorites);
+        Set<String> snapshot=new HashSet<>(favorites); LibraryStore.favoritesChanged(snapshot);
         worker.execute(() -> { try { store.saveFavorites(snapshot); } catch(Exception e) {
             runOnUiThread(() -> { if(!isDestroyed()) error("Nie udało się zapisać ulubionych."); });
         } });

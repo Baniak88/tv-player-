@@ -166,17 +166,22 @@ final class LibraryStore {
             }
         }
     }
+    /** The newest favourites, until they are written: another screen opened meanwhile must not start from the older list. */
+    private static volatile Set<String> newestFavorites;
+    static void favoritesChanged(Set<String> favorites) { newestFavorites=new HashSet<>(favorites); }
     void saveFavorites(Set<String> favorites) throws Exception {
         synchronized(LOCK) {
+            Set<String> newest=newestFavorites; if(newest!=null) favorites=newest;
             ByteArrayOutputStream plain=new ByteArrayOutputStream();
             try(JsonWriter writer=new JsonWriter(new OutputStreamWriter(plain,StandardCharsets.UTF_8))) {
                 writer.beginArray(); for(String url:favorites) writer.value(url); writer.endArray();
             }
-            encryptedWrite("favorites.enc",plain.toByteArray());
+            encryptedWrite("favorites.enc",plain.toByteArray()); if(newestFavorites==newest) newestFavorites=null;
         }
     }
     Set<String> loadFavorites() throws Exception { synchronized(LOCK) { Set<String> result=new HashSet<>(); readFavorites(result); return result; } }
     private void readFavorites(Set<String> favorites) throws Exception {
+        Set<String> newest=newestFavorites; if(newest!=null) { favorites.addAll(newest); return; }
         byte[] bytes;
         try { bytes=decryptedRead("favorites.enc"); } catch(FileNotFoundException missing) { return; }
         try(JsonReader reader=new JsonReader(new InputStreamReader(new ByteArrayInputStream(bytes),StandardCharsets.UTF_8))) {

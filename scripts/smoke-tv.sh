@@ -5,7 +5,7 @@ failures=0
 cleanup() {
   adb logcat -d -v brief -s AndroidRuntime TestRunner SeriesRemote TvTestUi StreamingState > tv-smoke-output/runtime.txt
   tail -n 200 tv-smoke-output/runtime.txt
-  for name in tv-home tv-movies tv-bouquet series-television movie-television tv-phone-setup tv096-streaming-home tv096-shelves tv096-bouquet-return tv096-streaming-series tv096-streaming-seasons tv096-failure tv096-live-info tv096-live-960 tv096-live-1280 tv096-movies-960 tv096-movies-1280 tv096-movies-list-960 tv096-movies-list-1280 tv096-series-960 tv096-episodes-960; do
+  for name in series-star-off series-star-on tv-home tv-movies tv-bouquet series-television movie-television tv-phone-setup tv096-streaming-home tv096-shelves tv096-bouquet-return tv096-streaming-series tv096-streaming-seasons tv096-failure tv096-live-info tv096-live-960 tv096-live-1280 tv096-movies-960 tv096-movies-1280 tv096-movies-list-960 tv096-movies-list-1280 tv096-series-960 tv096-episodes-960; do
     adb exec-out run-as pl.tvplayer.television cat "files/$name.png" > "tv-smoke-output/$name.png" || true
   done
 }
@@ -46,6 +46,7 @@ run_case 'pl.tvplayer.TvPhoneSetupTest' phone-setup
 run_case 'pl.tvplayer.TvSettingsTest' settings 4
 run_case 'pl.tvplayer.TvRecordingTest' recording 3
 run_case 'pl.tvplayer.TvPlaybackOptionsTest' playback-options 2
+run_case 'pl.tvplayer.EpisodeNavigationTest' episodes 2
 run_case 'pl.tvplayer.TvSourceImportTest' source-import 2
 run_case 'pl.tvplayer.TvCatalogUsabilityTest' catalog-usability 3
 run_case 'pl.tvplayer.TvLiveInfoTest' live-info-audio 2
@@ -54,11 +55,11 @@ adb exec-out run-as pl.tvplayer.television cat files/tv096-live-info.png > tv-sm
 for name in tv096-live-960 tv096-live-1280 tv096-movies-960 tv096-movies-1280 tv096-movies-list-960 tv096-movies-list-1280 tv096-series-960 tv096-episodes-960; do
   adb exec-out run-as pl.tvplayer.television cat "files/$name.png" > "tv-smoke-output/$name.png" || true
 done
-for name in tv-home tv-movies tv-bouquet series-television movie-television tv-phone-setup tv096-streaming-home tv096-shelves tv096-bouquet-return tv096-streaming-series tv096-streaming-seasons tv096-failure tv096-live-info tv096-live-960 tv096-live-1280 tv096-movies-960 tv096-movies-1280 tv096-movies-list-960 tv096-movies-list-1280 tv096-series-960 tv096-episodes-960; do
+for name in series-star-off series-star-on tv-home tv-movies tv-bouquet series-television movie-television tv-phone-setup tv096-streaming-home tv096-shelves tv096-bouquet-return tv096-streaming-series tv096-streaming-seasons tv096-failure tv096-live-info tv096-live-960 tv096-live-1280 tv096-movies-960 tv096-movies-1280 tv096-movies-list-960 tv096-movies-list-1280 tv096-series-960 tv096-episodes-960; do
   adb exec-out run-as pl.tvplayer.television cat "files/$name.png" > "tv-smoke-output/$name.png" || true
 done
 if ((failures>0)); then echo "TV_NATIVE_FAILED_SUITES=$failures"; exit 1; fi
-echo "TV_NATIVE_CHECKS_PASSED=47"
+echo "TV_NATIVE_CHECKS_PASSED=49"
 # The published build is the release one: it must install over the tested copy (same key), start and stay up.
 adb install -r apk/release/tv-release.apk
 adb logcat -c

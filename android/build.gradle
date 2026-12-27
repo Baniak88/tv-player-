@@ -7,8 +7,8 @@ android {
         applicationId 'pl.tvplayer.preview'
         minSdk 26
         targetSdk 35
-        versionCode 64
-        versionName '2.3.0'
+        versionCode 66
+        versionName '2.4.0'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
     signingConfigs {
@@ -19,7 +19,11 @@ android {
             keyPassword 'android'
         }
     }
-    buildTypes { debug { signingConfig signingConfigs.preview } }
+    buildTypes {
+        debug { signingConfig signingConfigs.preview }
+        // The published build: not debuggable. Same key as before, so it installs over earlier versions and keeps the account and favourites.
+        release { signingConfig signingConfigs.preview; debuggable false; minifyEnabled false }
+    }
     // Android owns responsive screen/transport variants; all other code is shared read-only.
     sourceSets {
         main {

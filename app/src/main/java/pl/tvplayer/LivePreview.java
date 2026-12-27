@@ -168,7 +168,7 @@ final class LivePreview {
         player=builder.setLoadControl(PlaybackSettings.loadControl(context)).setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),true).setHandleAudioBecomingNoisy(true)
             .setMediaSourceFactory(PlaybackNetwork.sources(context,current)).build();
         repository.streamStarted(current); observing=true; weak=PlaybackSettings.weakInternet(context);
-        player.setTrackSelectionParameters(PlaybackSettings.tracks(context,player.getTrackSelectionParameters())); attach();
+        player.setTrackSelectionParameters(PlaybackTracks.start(context,false,PlaybackSettings.tracks(context,player.getTrackSelectionParameters()))); attach();
         if(television) player.setTrackSelectionParameters(PlaybackAudio.tracks(context,player.getTrackSelectionParameters()));
         MediaItem.Builder item=new MediaItem.Builder().setUri(current.url()); String path=android.net.Uri.parse(current.url()).getPath(); if(path!=null && path.endsWith(".ts")) item.setMimeType(MimeTypes.VIDEO_MP2T);
         player.setMediaItem(item.build()); player.prepare(); player.play();
