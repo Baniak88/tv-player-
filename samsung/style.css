@@ -342,6 +342,42 @@ footer{height:44px;flex-shrink:0;display:flex;align-items:center;justify-content
 /* Messages float above the panel, so that nothing moves when they come and go. */
 #playback-status{position:absolute;left:50%;bottom:455px;max-width:1500px;transform:translateX(-50%);padding:12px 30px;border-radius:28px;background:rgba(6,18,31,.93);color:#ffce45;font-size:25px;line-height:34px;text-align:center}
 #playback-status:empty{display:none}
+/* Reminder of the keys while the bar only informs. */
+#bar-keys{display:none;position:absolute;left:50%;bottom:16px;transform:translateX(-50%);font-size:20px;line-height:28px;color:#dbe6ee;white-space:nowrap;text-shadow:0 1px 4px #000}
+#bar-keys b{margin:0 8px 0 28px;color:#ffce45}
+.passive #bar-keys{display:block}.passive .player-actions button.primary:not(.retry):focus{box-shadow:none}
+
+/* Panels over the picture: bouquets with channels on the left, the programme on the right. */
+#drawer{position:absolute;z-index:3;top:0;left:0;right:0;bottom:0}
+.side-panel{position:absolute;top:0;bottom:0;padding:36px 32px 0;background:linear-gradient(rgba(8,24,41,.96),rgba(4,12,22,.97));animation:panel-in .18s ease-out}
+.channels-panel{left:0;width:1160px;border-right:1px solid rgba(255,255,255,.12)}
+.guide-panel{right:0;width:760px;border-left:1px solid rgba(255,255,255,.12)}
+@keyframes panel-in{from{opacity:0}to{opacity:1}}
+.side-panel header{display:flex;align-items:center;height:84px;margin-bottom:24px}
+.side-panel h2{flex:1;min-width:0;font-size:38px;line-height:50px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.guide-panel header>div{flex:1;min-width:0}.guide-panel header .logo{width:150px;height:84px}
+.guide-sub{font-size:21px;line-height:28px;color:#ffce45}
+.panel-body{display:flex}
+.wheel{position:relative;overflow:hidden}.wheel>button{position:absolute;left:0}
+.wheel.groups{width:420px;margin-right:24px;flex-shrink:0}.wheel.lines{flex:1}
+.wheel .rail{position:absolute;top:0;right:0;bottom:0;width:6px;border-radius:3px;background:rgba(255,255,255,.08)}.wheel .rail[hidden]{display:none}.wheel .rail i{display:block;width:6px;border-radius:3px;background:rgba(255,255,255,.35)}
+.bouquet{display:flex;align-items:center;width:402px;height:62px;min-height:0;padding:0 18px;border-radius:14px;background:transparent;border-color:transparent;font-size:23px;color:#d5e4ef;text-align:left}
+.bouquet span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bouquet small{flex-shrink:0;margin-left:14px;font-size:19px}
+.bouquet.active{background:rgba(255,206,69,.16);color:#ffce45;font-weight:700}.bouquet.active small{color:#ffce45}
+.wheel>button:focus{background:#29435c;box-shadow:inset 0 0 0 4px #ffce45}
+.wheel .channel{width:calc(100% - 18px);height:90px;min-height:0;padding:6px 20px 6px 10px}.wheel .channel .logo{width:110px;height:66px;margin-right:20px}
+.wheel .channel strong{font-size:25px}.wheel .channel .schedule{font-size:20px;margin-top:3px;min-height:26px}.wheel .channel .progress{margin-top:6px}
+.guide-about{height:330px;margin-bottom:20px;padding:22px 26px;border-radius:20px;overflow:hidden;background:rgba(255,255,255,.06)}
+.guide-when{font-size:20px;line-height:28px;color:#ffce45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.guide-about h3{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin:6px 0 10px;font-size:31px;line-height:40px;font-weight:700}
+.guide-about .progress{margin-bottom:12px}
+.guide-about .plot{font-size:21px;line-height:30px;color:#cfdbe5;-webkit-line-clamp:4;max-height:120px}
+.guide-again{margin-top:10px;font-size:20px;line-height:28px;color:#fff}
+.guide-line{display:flex;align-items:center;width:calc(100% - 18px);height:70px;min-height:0;padding:0 20px;border-radius:14px;background:transparent;border-color:transparent;text-align:left}
+.guide-line .guide-time{width:118px}.guide-time b{display:block;font-size:24px;line-height:28px}.guide-time small{display:block;font-size:17px;line-height:20px;white-space:nowrap}
+.guide-name{flex:1;min-width:0;font-size:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.guide-tag{flex-shrink:0;margin-left:16px;font-size:18px;font-weight:700;color:#ffce45}
+.guide-line.past{color:#93a5b5}.guide-line.now-line{background:rgba(255,206,69,.13)}
 
 /* The focused title in large; its height never changes, so the shelves below stay still. */
 .stage{padding-top:0}
@@ -390,7 +426,8 @@ footer{height:44px;flex-shrink:0;display:flex;align-items:center;justify-content
   #dialog{width:600px;padding:27px;border-radius:20px}label{font-size:15px}input,select{padding:12px}
   .star{font-size:19px;margin-left:11px}#dialog h3{font-size:16px;margin:17px 0 3px}
   #subtitle{font-size:31px;line-height:41px;bottom:43px}#subtitle span{padding:3px 12px;border-radius:7px}#player-controls:not([hidden])~#subtitle{bottom:293px}
-  .home,.movie,.series-head,#player-controls{zoom:.667}
+  .home,.movie,.series-head,#player-controls,#drawer{zoom:.667}
+  #drawer .channel{border-radius:14px}#drawer .selected{font-size:22px}#drawer .mark{font-size:15px;padding:2px 9px;margin-left:10px}#drawer .letters{font-size:16px}#drawer .star{font-size:28px}#drawer button{min-height:0}
   .movie h1{font-size:52px}.movie small{font-size:20px}.home small{font-size:20px}.home h2{font-size:48px}.home button{min-height:0}.home .station .logo{width:150px;height:76px;margin:0}.home .photo>.logo{width:230px;height:120px;margin:0}.home .info .logo{width:92px;height:44px;margin:0 0 0 14px}.home .station .letters{font-size:21px}.home .photo .letters{font-size:32px}.home .live-chip{padding:6px 13px;font-size:15px;line-height:18px}.welcome{padding-top:125px}.welcome .lead{font-size:19px;margin:14px 0 28px}.home-actions button{font-size:15px;padding:9px 20px;margin-right:13px}.log{height:430px;padding:12px 15px}#dialog .log p{font-size:13px;line-height:17px;max-height:34px}.checks{min-height:150px}.checks p{font-size:17px}.series-head .plot{font-size:24px}
   .now{width:347px;margin-left:16px;border-radius:12px}.now .picture{height:195px}.now .picture .logo{width:174px;height:114px;font-size:35px}.now-copy{padding:14px 17px}.now-name{font-size:17px}.live-chip{padding:4px 9px;font-size:11px;line-height:13px}.now .live-chip.on:before{width:7px;height:7px;margin-right:6px}.now h3{margin:8px 0 6px;font-size:20px;max-height:50px}.now-times,.now .plot,.now-next{font-size:15px}.now-times{margin-bottom:6px}.now .plot{margin-top:10px}.now-next{margin:9px 0}.now small{font-size:12px}
   #dialog.wide{width:827px}#dialog.settings{width:707px}

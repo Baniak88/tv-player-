@@ -18,6 +18,7 @@
     <div id="player-controls">
       <button data-action="player-back" class="bar-close" aria-label="Wróć do biblioteki"></button>
       <p id="playback-status"></p>
+      <p id="bar-keys"><b>◀</b> Kanały i bukiety <b>▶</b> Program TV <b>OK</b> Opcje i kanały na pasku</p>
       <div class="panel">
         <div class="bar"><div id="bar-logo"></div>
           <div id="bar-now" class="bar-copy"><div class="bar-head"><b id="bar-live">NA ŻYWO</b><span id="bar-number"></span><span id="playing-title"></span><b id="bar-tech"></b></div><h2 class="bar-title"></h2><p><span class="bar-time"></span><span id="bar-left"></span></p></div>
@@ -28,6 +29,7 @@
       </div>
     </div>
     <div id="subtitle" aria-live="off"></div>
+    <div id="drawer" hidden></div>
   </section>
   <section id="modal" hidden role="dialog" aria-modal="true"><div id="dialog"></div></section>
   <script src="$WEBAPIS/webapis/webapis.js"></script>
