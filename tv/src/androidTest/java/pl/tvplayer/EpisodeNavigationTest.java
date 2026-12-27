@@ -43,19 +43,23 @@ public class EpisodeNavigationTest {
     private View root() { return page.getWindow().getDecorView(); }
     private void openSeries() throws Exception {
         page=instrument().startActivitySync(SeriesActivity.intent(context(),new Channel("Serial próbny",series(),"Seriale","","series"),true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK));
-        uiWait("Episodes missing",() -> find(root(),"1. Część 101")!=null); uiWait("Favourites not read",() -> { try { return ((View)field(page,"seasonStar")).isEnabled(); } catch(Exception e) { return false; } });
+        uiWait("Episodes or favourites not read",() -> { try { View star=(View)field(page,"seasonStar"); return star!=null && star.isEnabled(); } catch(Exception e) { return false; } }); show("1. Część 101");
     }
     private Set<String> saved() { try { return new LibraryStore(context()).loadFavorites(); } catch(Exception e) { throw new AssertionError(e); } }
+    /** Rows below the edge of a small screen do not exist until the list is scrolled to them. */
+    private void show(String title) throws Exception {
+        android.widget.ListView list=(android.widget.ListView)field(page,"list"); int position=list.getHeaderViewsCount()+(title.startsWith("1.")?0:1); ui(() -> list.setSelection(position)); uiWait("Episode missing: "+title,() -> find(root(),title)!=null);
+    }
     private View row(String title) { View view=find(root(),title); while(view!=null && !view.isLongClickable()) view=(View)view.getParent(); assertNotNull("Row missing: "+title,view); return view; }
     private void screenshot(String name) throws Exception { Thread.sleep(600); Bitmap image=instrument().getUiAutomation().takeScreenshot(); if(image==null) return; try(OutputStream out=context().openFileOutput(name+".png",0)) { image.compress(Bitmap.CompressFormat.PNG,100,out); } }
 
     @Test public void seasonsAndEpisodesGoToTheList() throws Exception {
         openSeries(); screenshot("series-star-off"); View star=(View)field(page,"seasonStar");
-        ui(star::performClick); waitFor("Season not saved",() -> saved().contains(series()+"#sezon=1")); assertEquals("Usuń sezon z Mojej listy",star.getContentDescription().toString()); uiWait("Episode of a saved season has no star",() -> find(row("1. Część 101"),"★")!=null); screenshot("series-star-on");
+        ui(star::performClick); waitFor("Season not saved",() -> saved().contains(series()+"#sezon=1")); assertEquals("Usuń sezon z Mojej listy",star.getContentDescription().toString()); uiWait("Episode of a saved season has no star",() -> find(row("1. Część 101"),"★")!=null); screenshot("series-star-on"); 
         ui(() -> row("1. Część 101").performLongClick()); click("Usuń odcinek z Mojej listy"); waitFor("One episode not taken out",() -> saved().equals(Collections.singleton(SavedSeries.key(series(),1,"/102.mkv"))));
         ui(() -> find(row("1. Część 101"),"☆").performClick()); waitFor("Full season not joined again",() -> saved().equals(Collections.singleton(series()+"#sezon=1")));
-        ui(() -> row("2. Część 102").performLongClick()); click("Dodaj cały serial do Mojej listy"); waitFor("Series not saved",() -> saved().equals(Collections.singleton(series())));
-        close(page); openSeries(); uiWait("Stars lost after reopening",() -> find(row("2. Część 102"),"★")!=null); assertEquals("✓  Moja lista",((android.widget.TextView)field(page,"star")).getText().toString());
+        show("2. Część 102"); ui(() -> row("2. Część 102").performLongClick()); click("Dodaj cały serial do Mojej listy"); waitFor("Series not saved",() -> saved().equals(Collections.singleton(series())));
+        close(page); openSeries(); show("2. Część 102"); uiWait("Stars lost after reopening",() -> find(row("2. Część 102"),"★")!=null); assertEquals("✓  Moja lista",((android.widget.TextView)field(page,"star")).getText().toString());
     }
     private ExoPlayer exo() { try { return (ExoPlayer)field(player,"player"); } catch(Exception e) { return null; } }
     private boolean selected(int type,String language) {
@@ -66,7 +70,7 @@ public class EpisodeNavigationTest {
     @Test public void arrowsChangeEpisodesAndKeepTheChosenTracks() throws Exception {
         openSeries(); Instrumentation.ActivityMonitor monitor=instrument().addMonitor(PlayerActivity.class.getName(),null,false);
         try { ui(() -> row("1. Część 101").performClick()); player=monitor.waitForActivityWithTimeout(10000); } finally { instrument().removeMonitor(monitor); } assertNotNull("Player missing",player); playing("101");
-        uiWait("Audio missing",() -> selected(C.TRACK_TYPE_AUDIO,null)); assertFalse("Subtitles shown without being chosen",selected(C.TRACK_TYPE_TEXT,null));
+        uiWait("Audio missing",() -> selected(C.TRACK_TYPE_AUDIO,null)); ui(() -> assertFalse("Subtitles shown without being chosen",selected(C.TRACK_TYPE_TEXT,null)));
         View previous=player.findViewById(androidx.media3.ui.R.id.exo_prev); ui(() -> assertFalse("Nothing before the first episode",previous.isEnabled()));
         for(int type:new int[]{C.TRACK_TYPE_AUDIO,C.TRACK_TYPE_TEXT}) { ui(() -> { try { java.lang.reflect.Method choose=PlayerActivity.class.getDeclaredMethod("chooseTrack",int.class); choose.setAccessible(true); choose.invoke(player,type); } catch(Exception e) { throw new AssertionError(e); } }); click("English"); uiWait("English not selected",() -> selected(type,"en")); }
         press(androidx.media3.ui.R.id.exo_next); playing("102"); uiWait("Chosen tracks lost in the next episode",() -> selected(C.TRACK_TYPE_AUDIO,"en") && selected(C.TRACK_TYPE_TEXT,"en"));
