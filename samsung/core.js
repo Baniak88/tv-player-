@@ -22,7 +22,19 @@
   function sections(items){var out={tv:[],movie:[],series:[]};items.forEach(function(c){out[c.kind==='tv'||c.kind==='movie'?c.kind:'series'].push(c);});out.series=groupSeries(out.series);return out;}
   var PREFIX=/^[\s|]*([a-z]{2,3})(?:[\s-]*(vip))?\s*[|│┃:]+\s*(?=\S)/i,QUALITY=/^(.*\S)\s+(raw|fhd|uhd|hd|sd|4k|8k|hevc|h\.?265)$/i;
   /** "PL-VIP| TVN RAW" reads as "TVN" with the marks VIP and RAW. */
-  function label(name,live){var text=String(name||'').trim(),m=PREFIX.exec(text),land=m?m[1].toUpperCase():'',tags=[],end=[],q;if(m&&(live||land==='PL')){text=text.slice(m[0].length);if(land!=='PL')tags.push(land);if(m[2])tags.push('VIP');}while(live&&(q=QUALITY.exec(text))){text=q[1];end.unshift(q[2].toUpperCase());}return{name:text,tags:tags.concat(end)};}
+  /** Raised letters ("ᴴᴰ", "ⱽᴵᴾ") are missing from television fonts and get cut off; they become ordinary ones. */
+  function flat(text){text=String(text||'');return/[\u02b0-\u02b8\u1d2c-\u1d6a\u2070-\u209f\u2c7c\u2c7d]/.test(text)&&text.normalize?text.normalize('NFKC'):text;}
+  var KEPT=/^(?:HEVC|ESPN|DAZN|UEFA|FIFA|NCAA|WNBA|ITVX|ITV\d|BBC\d|TVP\d|VIP|HBO|XXX)$/,SMALL=/^(?:AND|THE|FOR|OF|IN|DLA|NA|DO|ORAZ|Z|W)$/,WORDS=/^(?:NOW|ALL|TOP|NEW|HIT|FUN|ONE|MAX|FOX|SKY|RED|AIR|INNE|KINO)$/;
+  function calm(text){
+    if(text!==text.toUpperCase())return text;
+    return text.replace(/[0-9A-Z\u00c0-\u00de\u0104-\u017d]+/g,function(word,at){if(at&&SMALL.test(word))return word.toLowerCase();if(KEPT.test(word)||word.length<4&&!WORDS.test(word)&&!(SMALL.test(word)&&word.length>2)||!/[AEIOUYĄĘÓ]/.test(word)||at&&/['’]/.test(text.charAt(at-1)))return word.length===1&&at&&/['’]/.test(text.charAt(at-1))?word.toLowerCase():word;return word.charAt(0)+word.slice(1).toLowerCase();});
+  }
+  /** Bouquet for the screen: "UK| MC VIDEO ᴴᴰ" is "MC Video" with the marks UK and HD. */
+  function bouquet(name){
+    var text=flat(name).trim(),m=PREFIX.exec(text)||/^([A-Z]{2,3})\s+[-–]\s+(?=\S)/.exec(text),land=m?m[1].toUpperCase():'',tags=[],q;if(m){text=text.slice(m[0].length);if(m[2])tags.push('VIP');}
+    while((q=QUALITY.exec(text)||/^(.*\S)\s+(vip)$/i.exec(text))){text=q[1];tags.unshift(q[2].toUpperCase());}text=calm(text);return{land:land,name:land==='PL'?text.replace(/ I /g,' i '):text,tags:tags};
+  }
+  function label(name,live){var text=flat(name).trim(),m=PREFIX.exec(text),land=m?m[1].toUpperCase():'',tags=[],end=[],q;if(m&&(live||land==='PL')){text=text.slice(m[0].length);if(land!=='PL')tags.push(land);if(m[2])tags.push('VIP');}while(live&&(q=QUALITY.exec(text))){text=q[1];end.unshift(q[2].toUpperCase());}return{name:text,tags:tags.concat(end)};}
   /** Quality variants of one station share a key; stations of different countries never do. */
   function twin(name){var m=PREFIX.exec(String(name||'').trim()),key=station(name);return key?(m?m[1].toUpperCase():'')+':'+key:'';}
   /** "##### PL SPORT #####" entries divide the provider's list; they are not channels. */
@@ -144,5 +156,5 @@
   }
   function replayable(channel,program,now){return channel.kind==='tv'&&channel.days>0&&program.start<now&&now-program.start<channel.days*86400;}
   function replay(account,streamId,program,now){var stamp=(program.serverStart||new Date(program.start*1000+(account.offset||0)).toISOString()).slice(0,16).replace(/[ T]/,':').replace(/(\d\d):(\d\d)$/,'$1-$2'),minutes=Math.max(1,Math.ceil((Math.min(program.end,now)-program.start)/60));return base(account.server)+'timeshift/'+encodeURIComponent(account.user)+'/'+encodeURIComponent(account.password)+'/'+minutes+'/'+stamp+'/'+streamId+'.m3u8';}
-  return{speech:speech,caption:caption,separator:separator,newest:newest,adult:function(c){return ADULT.test(c.group)||ADULT.test(c.name);},panel:panel,sections:sections,label:label,twin:twin,feedIcon:feedIcon,piconIndex:piconIndex,picon:picon,piconKey:piconKey,worldPicon:worldPicon,country:country,link:link,details:details,length:length,position:position,nowNext:nowNext,sortTitles:sortTitles,keyOf:keyOf,search:search,letterIndex:letterIndex,languages:languages,station:station,XmltvParser:XmltvParser,guideKeys:guideKeys,feedPrograms:feedPrograms,replayable:replayable,replay:replay,steady:steady,lighter:lighter,http:http,base:base,api:api,classify:classify,M3uParser:M3uParser,categories:categories,catalog:catalog,programmes:programmes,episodes:episodes,guide:guide,clock:clock,summary:summary};
+  return{speech:speech,caption:caption,separator:separator,newest:newest,adult:function(c){return ADULT.test(c.group)||ADULT.test(c.name);},panel:panel,sections:sections,bouquet:bouquet,label:label,twin:twin,feedIcon:feedIcon,piconIndex:piconIndex,picon:picon,piconKey:piconKey,worldPicon:worldPicon,country:country,link:link,details:details,length:length,position:position,nowNext:nowNext,sortTitles:sortTitles,keyOf:keyOf,search:search,letterIndex:letterIndex,languages:languages,station:station,XmltvParser:XmltvParser,guideKeys:guideKeys,feedPrograms:feedPrograms,replayable:replayable,replay:replay,steady:steady,lighter:lighter,http:http,base:base,api:api,classify:classify,M3uParser:M3uParser,categories:categories,catalog:catalog,programmes:programmes,episodes:episodes,guide:guide,clock:clock,summary:summary};
 });

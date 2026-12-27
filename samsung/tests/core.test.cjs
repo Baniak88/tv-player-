@@ -70,3 +70,9 @@ test('track languages get one Polish name and captions lose their markup',()=>{
   assert.deepEqual(['eng','en-US','English','pol','PL'].map(v=>C.speech(v).code),['en','en','en','pl','pl']);assert.equal(C.speech('ger').name,'Niemiecki');assert.deepEqual(C.speech('und'),{code:'',name:''});assert.deepEqual(C.speech(undefined),{code:'',name:''});assert.equal(C.speech('qaa').name,'QAA');
   assert.equal(C.caption('<font color="red">Raz</font><br/>dwa\r\n  trzy &#39;4&#39; '),"Raz\ndwa\ntrzy '4'");assert.equal(C.caption('{\\an8}2 < 3 &lt;x&gt;'),'2 < 3 <x>');assert.equal(C.caption(' <br> '),'');assert.equal(C.caption(null),'');
 });
+
+test('bouquet names lose raised letters, prefixes and shouting',()=>{
+  const show=name=>{const b=C.bouquet(name);return[b.land,b.name,...b.tags].join('/');};
+  assert.equal(show('UK| MC VIDEO ᴴᴰ'),'UK/MC Video/HD');assert.equal(show('UK| ENTERTAINMENT HEVC'),'UK/Entertainment/HEVC');assert.equal(show('PL| DOKUMENTALNE I PRZYRODNICZE'),'PL/Dokumentalne i Przyrodnicze');
+  assert.equal(show('UK| APPLE TV+ SERIES'),'UK/Apple TV+ Series');assert.equal(show('US| MLB / NBA'),'US/MLB / NBA');assert.equal(show('Filmy PL'),'/Filmy PL');assert.equal(show('24/7'),'/24/7');assert.deepEqual(C.label('UK| BBC ONE ᴴᴰ',true),{name:'BBC ONE',tags:['UK','HD']});
+});
