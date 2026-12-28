@@ -111,7 +111,7 @@ jobs:
           retention-days: 5
           name: samsung-widget
           path: |
-            dist/TV-Player-Samsung-2.18.0-unsigned.wgt
+            dist/TV-Player-Samsung-2.18.1-unsigned.wgt
             TV-INSTALL.md
       - uses: actions/upload-artifact@v4
         if: always()
