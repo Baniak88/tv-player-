@@ -49,7 +49,7 @@ public class TvMovieDetailsTest {
     }
     @Test public void catalogOpensMovieDetailsAndRemoteCanFavoriteAndPlay() throws Exception {
         Channel source=source(); new LibraryStore(context()).save(Collections.singletonList(source),new HashSet<>(Collections.singleton("https://example.com/keep.ts")));
-        library=(TvActivity)instrument().startActivitySync(new Intent(context(),TvActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK)); TvTestUi.section(library,2); waitText(library,source.name());
+        library=(TvActivity)instrument().startActivitySync(new Intent(context(),TvActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK)); TvTestUi.section(library,2); waitText(library,NewestTitles.bare(source.name())[1]);
         TvTestUi.waitFor("Movie shelf has no focus",() -> { try { TvShelfView shelves=(TvShelfView)TvTestUi.field(library,"shelves"); return shelves!=null && shelves.hasFocus(); } catch(Exception e) { return false; } });
         Instrumentation.ActivityMonitor details=instrument().addMonitor(MovieActivity.class.getName(),null,false); key(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE); movie=(MovieActivity)details.waitForActivityWithTimeout(7000); instrument().removeMonitor(details); assertNotNull("Movie did not open its details",movie);
         waitText(movie,"Aleksander Kowalski"); waitText(movie,"2024   ·   2 godz. 2 min   ·   ★ 8.2");
