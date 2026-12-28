@@ -11,6 +11,17 @@ final class Translations {
     private static void put(String... pairs) { for (int i = 0; i + 1 < pairs.length; i += 2) EXACT.put(pairs[i], pairs[i + 1]); }
     private static void rule(String regex, String replacement) { RULES.add(new Object[]{Pattern.compile(regex), replacement}); }
     static {
+        put("Nowe filmy", "New movies", "Nowe seriale", "New series", "Oglądaj dalej", "Continue watching",
+            "Na żywo", "Live", "Teraz na żywo", "Live now", "Później na tym kanale", "Later on this channel",
+            "Wszystkie filmy", "All movies", "Wszystkie seriale", "All series", "Wszystkie kanały", "All channels",
+            "Wszystkie kanały  ›", "All channels  ›", "Nowy film", "New movie", "Nowy serial", "New series",
+            "Film", "Movie", "Brak informacji o programie", "No programme information", "Naciśnij OK i zeskanuj kod telefonem. Adres listy lub dane konta wpiszesz wygodnie na telefonie.", "Press OK and scan the code with your phone. You can type the playlist address or account details on the phone.",
+            "Biblioteka jest pusta", "The library is empty", "Otwórz TV, Filmy lub Seriale w menu po lewej albo odśwież źródło w Opcjach.", "Open TV, Movies or Series in the menu on the left, or refresh the source in Options.", "Zamknąć OKTV Player?", "Close OKTV Player?",
+            "Kanały", "Channels", "Wczytywanie kanałów…", "Loading channels…", "Lista kanałów jest pusta.", "The channel list is empty.",
+            "★ Ulubione", "★ Favourites", "Brak programu TV", "No TV guide", "Pobieranie programu…", "Loading the guide…",
+            "Dostawca nie podaje programu dla tego kanału.", "The provider has no guide for this channel.", "OK — oglądaj od początku", "OK — watch from the start", "Brak opisu programu.", "No description.",
+            "jutro", "tomorrow", "wczoraj", "yesterday", "Granatowy i żółty (domyślny)", "Navy and yellow (default)",
+            "▲▼ kanał    ◀ lista kanałów    ▶ program TV    ☰ opcje    OK ukryj", "▲▼ channel    ◀ channel list    ▶ TV guide    ☰ options    OK hide");
         put("Główna", "Home", "TV", "TV", "Filmy", "Movies", "Seriale", "Series", "Szukaj", "Search", "Opcje", "Options",
             "Telewizja na żywo", "Live TV", "Kanały i program TV", "Channels and TV guide", "Kategorie i Moja lista", "Categories and My list",
             "Sezony i odcinki", "Seasons and episodes", "Filmy z Twojej biblioteki", "Movies in your library", "Twoje seriale", "Your series", "Serial", "Series", "Dotknij ponownie: pełny ekran", "Tap again for full screen", "Dodaj swoje źródło", "Add your source", "Opcje → Źródło → Dodaj przez telefon", "Options → Source → Add from phone", "Tytuł lub kanał", "Title or channel",
@@ -69,6 +80,7 @@ final class Translations {
         rule("^Pozostało (.*)$", "$1 left");
         rule("^Sezon (\\d+)(.*)$", "Season $1$2");
         rule("^Odcinek (\\d+)(.*)$", "Episode $1$2");
+        rule("^jeszcze (\\d+) min$", "$1 min left"); rule("^zostało (\\d+) min$", "$1 min left"); rule("^(?:jeszcze|zostało) (\\d+) godz\\. ?(\\d+)? ?min$", "$1 h $2 min left"); rule("^(?:jeszcze|zostało) (\\d+) godz\\.$", "$1 h left");
         rule("^Następnie (.*)$", "Next $1");
         rule("^Dalej: (.*)$", "Next: $1");
         rule("^(\\d+) godz\\. ?(\\d+)? ?min$", "$1 h $2 min");
@@ -107,7 +119,7 @@ final class Translations {
     private static final Map<String,String> HINTS = new HashMap<>();
     static {
         String[] hints = {"← kategorie", "← categories", "↑↓ rzędy", "↑↓ rows", "OK szczegóły", "OK details", "Menu opcje", "Menu options", "↑↓ wybór", "↑↓ select",
-            "OK otwórz", "OK open", "Wstecz nawigacja", "Back navigation", "OK podgląd / pełny ekran", "OK preview / full screen", "← → wybierz", "← → select",
+            "OK otwórz", "OK open", "Wstecz nawigacja", "Back navigation", "Wstecz menu", "Back menu", "Teraz", "Now", "Zakończony", "Ended", "dzisiaj", "today", "jutro", "tomorrow", "wczoraj", "yesterday", "OK podgląd / pełny ekran", "OK preview / full screen", "← → wybierz", "← → select",
             "↓ Twoja biblioteka", "↓ Your library", "Moja lista", "My list", "Ulubione", "Favourites", "Program TV", "TV guide", "pamięć", "memory"};
         for (int i = 0; i + 1 < hints.length; i += 2) HINTS.put(hints[i], hints[i + 1]);
     }

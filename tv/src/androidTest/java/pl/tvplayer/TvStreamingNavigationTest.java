@@ -34,7 +34,7 @@ public class TvStreamingNavigationTest {
             if("get_live_categories".equals(request.getRequestUrl().queryParameter("action"))) return new MockResponse().setBody("[{\"category_id\":\"1\",\"category_name\":\"Sport\"},{\"category_id\":\"2\",\"category_name\":\"Informacje\"},{\"category_id\":\"3\",\"category_name\":\"UK | MOVIES\"}]");
             if("get_live_streams".equals(request.getRequestUrl().queryParameter("action"))) return new MockResponse().setBody("[{\"stream_id\":501,\"name\":\"UK Sky Cinema\",\"category_id\":\"3\"}]");
             if(request.getPath().startsWith("/art/")) { int index=Integer.parseInt(request.getPath().substring(5).split("\\.")[0]); return new MockResponse().setHeader("Content-Type","image/png").setHeader("Cache-Control","public,max-age=86400").setBody(new okio.Buffer().write(images.get(index%8))); }
-            if(request.getPath().contains("player_api.php")) { metadata.incrementAndGet(); return new MockResponse().setHeader("Content-Type","application/json").setBody("{\"info\":{\"name\":\"Film testowy\",\"plot\":\"Opis filmu z biblioteki dostawcy.\"},\"epg_listings\":[]}"); }
+            if(request.getPath().contains("player_api.php")) { if(String.valueOf(request.getRequestUrl().queryParameter("action")).endsWith("_info")) metadata.incrementAndGet(); return new MockResponse().setHeader("Content-Type","application/json").setBody("{\"info\":{\"name\":\"Film testowy\",\"plot\":\"Opis filmu z biblioteki dostawcy.\"},\"epg_listings\":[]}"); }
             if(request.getPath().endsWith(".ts")) return new MockResponse().setHeader("Content-Type","video/mp2t").setBody(new okio.Buffer().write(stream));
             return new MockResponse().setResponseCode(404);
         }}); server.start();
@@ -58,7 +58,7 @@ public class TvStreamingNavigationTest {
     private TvShelfView shelves() throws Exception { return (TvShelfView)field(home,"shelves"); }
     private void start(boolean fresh) throws Exception {
         home=(TvActivity)instrument().startActivitySync(new Intent(context(),TvActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK)); waitFor("TV window missing",home::hasWindowFocus);
-        if(fresh) waitFor("Home shortcut has no focus",() -> { try { TvShelfView shelves=shelves(); return shelves!=null && shelves.selected()!=null && shelves.selected().url().equals("section:tv"); } catch(Exception e) { return false; } });
+        if(fresh) TvTestUi.home(home);
     }
     private void waitSelected(String name) throws Exception { try { waitFor("Shelf selection missing: "+name,() -> { try { return shelves()!=null && shelves().selected()!=null && shelves().selected().name().equals(name) && shelves().hasFocus(); } catch(Exception e) { return false; } }); } catch(AssertionError failure) { android.util.Log.e("StreamingState", "section="+field(home,"section")+" group="+field(home,"group")+" busy="+field(home,"busy")+" ready="+field(home,"catalogReady")+" pending="+field(home,"pendingLocation")+" focused="+home.getCurrentFocus()+" selected="+(shelves()==null?null:shelves().selected())); capture("tv096-failure.png"); throw failure; } }
     private void capture(String name) {
@@ -74,7 +74,7 @@ public class TvStreamingNavigationTest {
         assertNotSame(previous,home); assertTrue("Previous activity should be destroyed",previous.isDestroyed());
     }
     @Test public void returningFromLivePlaybackAndRecreationKeepsBouquetChannelAndScroll() throws Exception {
-        start(true); remote(KeyEvent.KEYCODE_DPAD_CENTER); waitFor("TV channels missing",() -> find(home.getWindow().getDecorView(),"Sport 1")!=null);
+        start(true); TvTestUi.section(home,1); waitFor("TV channels missing",() -> { try { return field(home,"list")!=null && (Boolean)field(home,"catalogReady") && find(home.getWindow().getDecorView(),"Sport 1")!=null; } catch(Exception e) { return false; } });
         remote(KeyEvent.KEYCODE_DPAD_DOWN); remote(KeyEvent.KEYCODE_DPAD_DOWN); remote(KeyEvent.KEYCODE_DPAD_RIGHT); for(int i=0;i<6;i++) remote(KeyEvent.KEYCODE_DPAD_DOWN);
         ListView list=(ListView)field(home,"list"); waitFor("Wrong bouquet",() -> { try { return field(home,"group").equals("Informacje"); } catch(Exception e) { return false; } });
         int selected=list.getSelectedItemPosition(),first=list.getFirstVisiblePosition(); assertEquals(6,selected);
@@ -87,10 +87,10 @@ public class TvStreamingNavigationTest {
         assertSame("Returning must hand the same player back to preview",player,field(field(home,"livePreview"),"player"));
         waitFor("Channel selection lost after playback",() -> list.getSelectedItemPosition()==selected && list.hasFocus()); assertEquals(first,list.getFirstVisiblePosition()); assertEquals("Informacje",field(home,"group")); assertFalse((Boolean)field(home,"home"));
         recreate(); ListView restored=(ListView)field(home,"list"); waitFor("Recreation lost channel",() -> restored.hasFocus() && restored.getSelectedItemPosition()==selected); assertEquals("Informacje",field(home,"group")); assertEquals(first,restored.getFirstVisiblePosition()); capture("tv096-bouquet-return.png");
-        remote(KeyEvent.KEYCODE_BACK); assertFalse((Boolean)field(home,"home")); remote(KeyEvent.KEYCODE_BACK); assertNotNull(node("Nawigacja")); remote(KeyEvent.KEYCODE_BACK); assertEquals("Informacje",field(home,"group"));
+        remote(KeyEvent.KEYCODE_BACK); assertFalse((Boolean)field(home,"home")); remote(KeyEvent.KEYCODE_BACK); assertEquals("TV",TvTestUi.focused(home)); remote(KeyEvent.KEYCODE_DPAD_RIGHT); assertFalse((Boolean)field(home,"home")); assertEquals("Informacje",field(home,"group"));
     }
     @Test public void shelvesOpenMoviesAndAllItemsThenReturnToTheSameCard() throws Exception {
-        start(true); remote(KeyEvent.KEYCODE_DPAD_RIGHT); remote(KeyEvent.KEYCODE_DPAD_CENTER); waitSelected("Północny szlak · 1");
+        start(true); TvTestUi.section(home,2); waitSelected("Północny szlak · 1");
         for(int i=0;i<3;i++) remote(KeyEvent.KEYCODE_DPAD_RIGHT); String selected=shelves().selected().name(); capture("tv096-shelves.png");
         Instrumentation.ActivityMonitor monitor=instrument().addMonitor(MovieActivity.class.getName(),null,false);
         try { remote(KeyEvent.KEYCODE_DPAD_CENTER); child=monitor.waitForActivityWithTimeout(15000); } finally { instrument().removeMonitor(monitor); }
@@ -106,21 +106,23 @@ public class TvStreamingNavigationTest {
         assertFalse((Boolean)field(home,"home"));
     }
     @Test public void m3uSeasonAndEpisodeResumeAfterRecreationAndBackReturnsToSeries() throws Exception {
-        start(true); remote(KeyEvent.KEYCODE_DPAD_RIGHT); remote(KeyEvent.KEYCODE_DPAD_RIGHT); remote(KeyEvent.KEYCODE_DPAD_CENTER); waitSelected("Nocna cisza"); capture("tv096-streaming-series.png");
+        start(true); TvTestUi.section(home,3); waitSelected("Nocna cisza"); capture("tv096-streaming-series.png");
         remote(KeyEvent.KEYCODE_DPAD_CENTER); waitFor("Seasons missing",() -> find(home.getWindow().getDecorView(),"Sezon 2")!=null); remote(KeyEvent.KEYCODE_DPAD_LEFT); remote(KeyEvent.KEYCODE_DPAD_DOWN); remote(KeyEvent.KEYCODE_DPAD_DOWN); remote(KeyEvent.KEYCODE_DPAD_RIGHT); remote(KeyEvent.KEYCODE_DPAD_DOWN);
         assertEquals("Sezon 2",field(home,"group")); int selected=((ListView)field(home,"list")).getSelectedItemPosition(); assertEquals(1,selected); recreate();
         waitFor("Season restoration failed",() -> { try { return field(home,"group").equals("Sezon 2") && ((ListView)field(home,"list")).getSelectedItemPosition()==selected; } catch(Exception e) { return false; } }); capture("tv096-streaming-seasons.png");
         remote(KeyEvent.KEYCODE_BACK); waitSelected("Nocna cisza"); assertEquals("",field(home,"seriesTitle")); assertFalse((Boolean)field(home,"home"));
     }
-    @Test public void homeUsesBoundedLocalPreviewsWithThumbnailsWithoutProviderMetadataCalls() throws Exception {
-        landscape(960,540); start(true); waitFor("Home movie preview missing",() -> find(home.getWindow().getDecorView(),"Filmy z Twojej biblioteki   ›")!=null);
+    @Test public void homeUsesBoundedLocalPreviewsAndAsksOnlyForTheTitleTheRemoteRestsOn() throws Exception {
+        landscape(960,540); start(true); waitFor("Home movie preview missing",() -> find(home.getWindow().getDecorView(),"Nowe filmy")!=null);
         LibraryStore store=new LibraryStore(context()); assertEquals(18,store.previewSection("movie",18).size()); assertEquals(0,store.previewSection("movie",0).size());
-        assertEquals(0,metadata.get()); waitFor("Home thumbnail did not load",() -> images(home.getWindow().getDecorView())>0); capture("tv096-streaming-home.png");
-        remote(KeyEvent.KEYCODE_DPAD_DOWN); waitSelected("Północny szlak · 1"); assertEquals(0,metadata.get());
+        waitFor("Home thumbnail did not load",() -> images(home.getWindow().getDecorView())>0); capture("tv096-streaming-home.png");
+        waitFor("The large card needs its description",() -> metadata.get()==1); TvShowcase showcase=(TvShowcase)field(home,"showcase"); String first=showcase.selected().name();
+        instrument().runOnMainSync(() -> { for(int i=0;i<4;i++) home.getCurrentFocus().onKeyDown(KeyEvent.KEYCODE_DPAD_RIGHT,new KeyEvent(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_DPAD_RIGHT)); });
+        assertNotEquals(first,showcase.selected().name()); assertEquals(4,showcase.index()); waitFor("Resting title was not asked for",() -> metadata.get()==2); Thread.sleep(1000); assertEquals("Titles passed on the way must not be asked for",2,metadata.get());
     }
     @Test public void slowSourceRefreshKeepsTabsUsableAndPreservesTheCurrentSection() throws Exception {
         new TvAccountStore(context()).save(new TvAccountStore.Account("m3u",server.url("/refresh.m3u").toString(),"",""));
-        start(true); remote(KeyEvent.KEYCODE_DPAD_RIGHT); remote(KeyEvent.KEYCODE_DPAD_CENTER); waitSelected("Północny szlak · 1");
+        start(true); TvTestUi.section(home,2); waitSelected("Północny szlak · 1");
         click("Opcje"); click("Odśwież źródło"); assertTrue((Boolean)field(home,"refreshing"));
         click("TV"); waitFor("TV blocked by refresh",() -> { try { return field(home,"section").equals("tv") && (Boolean)field(home,"catalogReady"); } catch(Exception e) { return false; } });
         click("Seriale"); waitSelected("Nocna cisza"); assertTrue("Refresh should still be waiting for the provider",(Boolean)field(home,"refreshing"));
@@ -129,7 +131,7 @@ public class TvStreamingNavigationTest {
     }
     @Test public void panelCompletesTheMissingUkMoviesBouquetAndCategorySearchFindsIt() throws Exception {
         new TvAccountStore(context()).save(new TvAccountStore.Account("m3u",server.url("/get.php?username=demo&password=secret&type=m3u_plus").toString(),"",""));
-        start(true); remote(KeyEvent.KEYCODE_DPAD_CENTER); waitFor("TV not ready",() -> { try { return field(home,"section").equals("tv") && (Boolean)field(home,"catalogReady"); } catch(Exception e) { return false; } });
+        start(true); TvTestUi.section(home,1); waitFor("TV not ready",() -> { try { return field(home,"section").equals("tv") && (Boolean)field(home,"catalogReady"); } catch(Exception e) { return false; } });
         remote(KeyEvent.KEYCODE_DPAD_DOWN); assertEquals("Sport",field(home,"group"));
         click("Opcje"); click("Odśwież źródło");
         waitFor("Panel did not restore the missing bouquet",() -> { try { return ((List<?>)field(home,"groups")).contains("UK | MOVIES"); } catch(Exception e) { return false; } });

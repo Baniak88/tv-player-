@@ -52,7 +52,7 @@ public class TvSourceImportTest {
             invoke(home,"sourceDialog"); click("Konto Xtream Codes · wpisz pilotem"); input(0,server.url("/").toString()); click("Połącz"); assertNotNull("Missing login must keep form open",node("Połącz"));
             input(1,"test"); input(2,"pass"); click("Połącz"); waitFor("Xtream import missing",() -> find(home.getWindow().getDecorView(),"Kanał Xtream")!=null);
             assertFalse(actions.contains("get_vod_streams")); assertFalse(actions.contains("get_series"));
-            click("Filmy"); waitFor("Lazy movie catalog missing",() -> find(home.getWindow().getDecorView(),"Film Xtream")!=null); assertTrue(actions.contains("get_vod_streams")); assertFalse(actions.contains("get_series"));
+            menu(home,"Filmy"); waitFor("Lazy movie catalog missing",() -> find(home.getWindow().getDecorView(),"Film Xtream")!=null); assertTrue(actions.contains("get_vod_streams")); assertFalse(actions.contains("get_series"));
         }
     }
 }

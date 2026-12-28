@@ -61,13 +61,11 @@ public class TvCatalogUsabilityTest {
         resetNavigation();
         home=(TvActivity)instrument().startActivitySync(new Intent(context(),TvActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK));
         home.getPreferences(0).edit().remove("list-movie").remove("list-series").commit();
-        waitFor("Home missing",() -> find(home.getWindow().getDecorView(),"Kanały i program TV")!=null); waitFor("Home has no focus",home::hasWindowFocus);
-        waitHomeShortcut();
+        TvTestUi.home(home);
         try { waitFor("Window/resources did not apply requested viewport "+viewportWidth+" at density 160",() -> {
             boolean[] ready={false}; instrument().runOnMainSync(() -> { android.util.DisplayMetrics metrics=home.getResources().getDisplayMetrics(); ready[0]=metrics.widthPixels==viewportWidth && metrics.densityDpi==160 && home.getWindow().getDecorView().getWidth()==viewportWidth; }); return ready[0];
         }); } catch(AssertionError failure) { android.util.DisplayMetrics metrics=home.getResources().getDisplayMetrics(); throw new AssertionError(failure.getMessage()+"; actual resources="+metrics.widthPixels+"x"+metrics.heightPixels+", density="+metrics.densityDpi+", window="+home.getWindow().getDecorView().getWidth()+"x"+home.getWindow().getDecorView().getHeight(),failure); }
     }
-    private void waitHomeShortcut() throws Exception { waitFor("Home shortcut is not ready",() -> { try { TvShelfView shelf=(TvShelfView)field(home,"shelves"); return home.hasWindowFocus() && (Boolean)field(home,"home") && shelf!=null && shelf.hasFocus() && shelf.selected()!=null && shelf.selected().url().equals("section:tv"); } catch(Exception e) { return false; } }); }
     private void screenshot(String name) {
         instrument().runOnMainSync(() -> { View root=home.getWindow().getDecorView(); Bitmap bitmap=Bitmap.createBitmap(root.getWidth(),root.getHeight(),Bitmap.Config.ARGB_8888); root.draw(new Canvas(bitmap)); try(FileOutputStream out=context().openFileOutput(name,0)) { bitmap.compress(Bitmap.CompressFormat.PNG,100,out); } catch(Exception e) { throw new AssertionError(e); } finally { bitmap.recycle(); } });
     }
@@ -80,15 +78,14 @@ public class TvCatalogUsabilityTest {
     }
     @Test public void fireStickAndFullHdCatalogKeepTitlesReadableAndBackReturnsToCategories() throws Exception {
         for(int width:new int[]{960,1280}) {
-            viewport(width,width==960?540:720); start(); key(KeyEvent.KEYCODE_DPAD_CENTER);
-            waitFor("Live movie channel missing",() -> find(home.getWindow().getDecorView(),"UK| SKY CINEMA ACTION FHD 1")!=null);
+            viewport(width,width==960?540:720); start(); TvTestUi.section(home,1);
+            waitFor("Live movie channel missing",() -> { try { return field(home,"list")!=null; } catch(Exception e) { return false; } }); waitFor("Live movie channel missing",() -> find(home.getWindow().getDecorView(),"SKY CINEMA ACTION 1")!=null);
             ListView list=(ListView)field(home,"list"); GridView grid=(GridView)field(home,"posters"); assertEquals(View.VISIBLE,list.getVisibility()); assertEquals(View.GONE,grid.getVisibility());
             key(KeyEvent.KEYCODE_DPAD_DOWN); key(KeyEvent.KEYCODE_DPAD_RIGHT); waitFor("Right must enter the channel list",list::hasFocus);
             instrument().runOnMainSync(() -> { int full=0; for(int i=0;i<list.getChildCount();i++) if(list.getChildAt(i).getBottom()<=list.getHeight()) full++; assertTrue("Too few readable live rows",full>=5); });
             screenshot("tv096-live-"+width+".png");
-            key(KeyEvent.KEYCODE_BACK); assertFalse(list.hasFocus()); assertNotNull(find(home.getWindow().getDecorView(),"UK| SKY CINEMA ACTION FHD 1")); key(KeyEvent.KEYCODE_BACK);
-            assertNotNull(node("Nawigacja")); key(KeyEvent.KEYCODE_BACK); key(KeyEvent.KEYCODE_DPAD_UP); key(KeyEvent.KEYCODE_DPAD_UP); key(KeyEvent.KEYCODE_DPAD_LEFT); key(KeyEvent.KEYCODE_DPAD_CENTER); waitFor("Home action missing",() -> find(home.getWindow().getDecorView(),"Kanały i program TV")!=null);
-            waitHomeShortcut(); key(KeyEvent.KEYCODE_DPAD_RIGHT); key(KeyEvent.KEYCODE_DPAD_CENTER); waitFor("Real film missing",() -> { try { return home.hasWindowFocus() && !(Boolean)field(home,"home") && field(home,"section").equals("movie") && (Boolean)field(home,"catalogReady") && find(home.getWindow().getDecorView(),"Ostatni rejs – wersja reżyserska (2024) · 1")!=null; } catch(Exception e) { return false; } });
+            key(KeyEvent.KEYCODE_BACK); assertFalse(list.hasFocus()); assertNotNull(find(home.getWindow().getDecorView(),"SKY CINEMA ACTION 1")); key(KeyEvent.KEYCODE_BACK);
+            assertEquals("Back from the bouquets leads to the menu","TV",TvTestUi.focused(home)); key(KeyEvent.KEYCODE_BACK); TvTestUi.section(home,2); waitFor("Real film missing",() -> { try { return home.hasWindowFocus() && !(Boolean)field(home,"home") && field(home,"section").equals("movie") && (Boolean)field(home,"catalogReady") && find(home.getWindow().getDecorView(),"Ostatni rejs – wersja reżyserska (2024) · 1")!=null; } catch(Exception e) { return false; } });
             TvShelfView shelves=(TvShelfView)field(home,"shelves"); assertNotNull("Movies must use category shelves",shelves); waitFor("Shelf has no remote focus",shelves::hasFocus);
             View banner=(View)field(home,"hero"); assertNotNull("Selected title banner must remain visible",banner);
             instrument().runOnMainSync(() -> {
@@ -96,7 +93,7 @@ public class TvCatalogUsabilityTest {
                 assertNotNull("The banner must name the selected title",find(banner,shelves.selected().name()));
                 View firstRow=shelves.getLayoutManager().findViewByPosition(1); assertNotNull("The first shelf must be in view",firstRow); assertTrue("The first shelf was clipped",firstRow.getTop()>=0);
             });
-            assertNull(find(home.getWindow().getDecorView(),"UK| SKY CINEMA ACTION FHD 1")); screenshot("tv096-movies-"+width+".png");
+            assertNull(find(home.getWindow().getDecorView(),"SKY CINEMA ACTION 1")); screenshot("tv096-movies-"+width+".png");
             click("Opcje"); click("Widok"); click("Siatka plakatów");
             grid=(GridView)field(home,"posters"); assertEquals(width==960?6:7,grid.getNumColumns());
             ImageView artwork=(ImageView)((android.widget.FrameLayout)((android.widget.LinearLayout)grid.getChildAt(0)).getChildAt(0)).getChildAt(1); assertEquals(ImageView.ScaleType.FIT_CENTER,artwork.getScaleType());
@@ -106,7 +103,7 @@ public class TvCatalogUsabilityTest {
         }
     }
     @Test public void flatM3uSeriesOpenFoldersSeasonsAndOriginalEpisodeWithRemote() throws Exception {
-        viewport(960,540); start(); key(KeyEvent.KEYCODE_DPAD_RIGHT); key(KeyEvent.KEYCODE_DPAD_RIGHT); key(KeyEvent.KEYCODE_DPAD_CENTER);
+        viewport(960,540); start(); TvTestUi.section(home,3);
         waitFor("Series did not group into two titles",() -> { try { return ((List<?>)field(home,"shown")).size()==2; } catch(Exception e) { return false; } });
         screenshot("tv096-series-960.png"); waitFor("Series shelf has no focus",() -> { try { return ((TvShelfView)field(home,"shelves")).hasFocus(); } catch(Exception e) { return false; } }); key(KeyEvent.KEYCODE_DPAD_CENTER);
         waitFor("Season categories missing",() -> find(home.getWindow().getDecorView(),"Sezon 2")!=null);

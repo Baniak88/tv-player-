@@ -30,7 +30,7 @@ public class TvNavigationTest {
         new android.util.AtomicFile(new java.io.File(context().getFilesDir(),"tv-account.enc")).delete();
         new LibraryStore(context()).save(Arrays.asList(new Channel("Sport 1","https://example.com/sport.ts","Sport","","tv").withOrder(0),new Channel("Dzieci 1","https://example.com/kids.ts","Dzieci","","tv").withOrder(1),new Channel("Test Film","https://example.com/film.mp4","Kino","","movie")),Collections.emptySet());
         TvActivity activity=(TvActivity)instrument().startActivitySync(new Intent(context(),TvActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK));
-        waitText(activity.getWindow().getDecorView(),"Kanały i program TV"); long focused=System.currentTimeMillis()+5000; while((!activity.hasWindowFocus() || activity.getCurrentFocus()==null) && System.currentTimeMillis()<focused) Thread.sleep(100); instrument().waitForIdleSync(); assertTrue("TV activity has no input focus",activity.hasWindowFocus()); TvTestUi.waitFor("Home shortcut has no focus",() -> activity.getCurrentFocus()!=null && "Telewizja na żywo".contentEquals(activity.getCurrentFocus().getContentDescription())); return activity;
+        TvTestUi.home(activity); return activity;
     }
     private void key(int code) throws Exception { try(android.os.ParcelFileDescriptor.AutoCloseInputStream input=new android.os.ParcelFileDescriptor.AutoCloseInputStream(instrument().getUiAutomation().executeShellCommand("input keyevent "+code))) { byte[] buffer=new byte[256]; while(input.read(buffer)!=-1) {} } instrument().waitForIdleSync(); Thread.sleep(200); }
     private void screenshot(TvActivity activity,String name) throws Exception { java.util.concurrent.atomic.AtomicReference<android.graphics.Bitmap> image=new java.util.concurrent.atomic.AtomicReference<>(); instrument().runOnMainSync(() -> { View root=activity.getWindow().getDecorView(); android.graphics.Bitmap bitmap=android.graphics.Bitmap.createBitmap(root.getWidth(),root.getHeight(),android.graphics.Bitmap.Config.ARGB_8888); root.draw(new android.graphics.Canvas(bitmap)); image.set(bitmap); }); android.graphics.Bitmap bitmap=image.get(); try(java.io.FileOutputStream out=context().openFileOutput(name,Context.MODE_PRIVATE)) { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out); } bitmap.recycle(); }
@@ -48,18 +48,17 @@ public class TvNavigationTest {
     @Test public void homeAndMoviesWorkWithRemoteOnly() throws Exception {
         TvActivity activity=start();
         try {
-            assertEquals("Telewizja na żywo",activity.getCurrentFocus().getContentDescription().toString()); screenshot(activity,"tv-home.png");
-            key(KeyEvent.KEYCODE_DPAD_RIGHT); assertEquals("Filmy",activity.getCurrentFocus().getContentDescription().toString());
-            key(KeyEvent.KEYCODE_DPAD_CENTER); waitText(activity.getWindow().getDecorView(),"Test Film"); assertNull(find(activity.getWindow().getDecorView(),"Sport 1")); screenshot(activity,"tv-movies.png");
-            key(KeyEvent.KEYCODE_BACK); waitAccessible("Nawigacja"); key(KeyEvent.KEYCODE_BACK); assertNull(find(activity.getWindow().getDecorView(),"Kanały i program TV")); key(KeyEvent.KEYCODE_DPAD_UP); key(KeyEvent.KEYCODE_DPAD_LEFT); key(KeyEvent.KEYCODE_DPAD_LEFT); key(KeyEvent.KEYCODE_DPAD_CENTER); waitText(activity.getWindow().getDecorView(),"Kanały i program TV");
+            assertEquals("Test Film",TvTestUi.focused(activity)); screenshot(activity,"tv-home.png");
+            key(KeyEvent.KEYCODE_DPAD_DOWN); assertTrue(TvTestUi.focused(activity).startsWith("Sport 1")); key(KeyEvent.KEYCODE_DPAD_UP);
+            TvTestUi.section(activity,2); TvTestUi.waitFor("Films did not open",() -> { try { return !(Boolean)TvTestUi.field(activity,"home"); } catch(Exception e) { return false; } }); waitText(activity.getWindow().getDecorView(),"Test Film"); assertNull(find(activity.getWindow().getDecorView(),"Sport 1")); screenshot(activity,"tv-movies.png");
+            key(KeyEvent.KEYCODE_BACK); assertEquals("Back leads to the menu first","Filmy",TvTestUi.focused(activity)); key(KeyEvent.KEYCODE_BACK); TvTestUi.home(activity);
         } finally { instrument().runOnMainSync(activity::finish); instrument().waitForIdleSync(); Thread.sleep(300); }
     }
     @Test public void oktvHomeReachesManagementAndAboutWithRemote() throws Exception {
         TvActivity activity=start();
         try {
-            assertNotNull(find(activity.getWindow().getDecorView(),"OKTV PLAYER"));
-            key(KeyEvent.KEYCODE_DPAD_UP);
-            for(int i=0;i<5;i++) key(KeyEvent.KEYCODE_DPAD_RIGHT);
+            assertNotNull(find(activity.getWindow().getDecorView(),Ui.BRAND));
+            key(KeyEvent.KEYCODE_DPAD_LEFT); for(int i=0;i<5;i++) key(KeyEvent.KEYCODE_DPAD_DOWN);
             assertEquals("Opcje",((TextView)activity.getCurrentFocus()).getText().toString()); key(KeyEvent.KEYCODE_DPAD_CENTER);
             key(KeyEvent.KEYCODE_DPAD_DOWN); key(KeyEvent.KEYCODE_DPAD_CENTER); waitAccessible("Dodaj przez telefon"); key(KeyEvent.KEYCODE_BACK);
             key(KeyEvent.KEYCODE_DPAD_CENTER); key(KeyEvent.KEYCODE_DPAD_CENTER); waitAccessible("Konto i biblioteka"); key(KeyEvent.KEYCODE_BACK);
@@ -71,7 +70,7 @@ public class TvNavigationTest {
     @Test public void bouquetsAndItemOptionsWorkWithRemote() throws Exception {
         TvActivity activity=start();
         try {
-            key(KeyEvent.KEYCODE_DPAD_CENTER); waitText(activity.getWindow().getDecorView(),"Sport");
+            TvTestUi.section(activity,1); waitText(activity.getWindow().getDecorView(),"Sport");
             key(KeyEvent.KEYCODE_DPAD_DOWN); key(KeyEvent.KEYCODE_DPAD_CENTER);
             waitText(activity.getWindow().getDecorView(),"Sport 1"); assertNull(find(activity.getWindow().getDecorView(),"Dzieci 1")); screenshot(activity,"tv-bouquet.png");
             key(KeyEvent.KEYCODE_MENU);

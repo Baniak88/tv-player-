@@ -38,8 +38,8 @@ final class NewestTitles {
         if(first.size()<limit) first.putIfAbsent(key,channel);
     }
     Result result() {
-        if(dated*2>count) { List<Channel> own=polishDates.list(); return new Result(own.size()>=10?own:dates.list(),true); }
-        if(count>=10 && numbered>=count*.9) { List<Channel> own=polishNumbers.list(); return new Result(own.size()>=10?own:numbers.list(),true); }
+        if(dated*2>count) { List<Channel> own=polishDates.list(); return new Result(own.size()>=Math.min(10,limit)?own:dates.list(),true); }
+        if(count>=10 && numbered>=count*.9) { List<Channel> own=polishNumbers.list(); return new Result(own.size()>=Math.min(10,limit)?own:numbers.list(),true); }
         return new Result(new ArrayList<>(first.values()),false);
     }
     /** ".../movie/user/password/12345.mkv" → 12345. */

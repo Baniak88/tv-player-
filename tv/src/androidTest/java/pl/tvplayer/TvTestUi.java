@@ -87,6 +87,17 @@ final class TvTestUi {
         if(node==null) return; if("android.widget.EditText".contentEquals(node.getClassName())) inputs.add(node);
         for(int i=0;i<node.getChildCount();i++) collectInputs(node.getChild(i),inputs);
     }
+    /** The start page is ready: the library is shown and its large card has the remote. */
+    static void home(Activity activity) throws Exception {
+        waitFor("Start page has no focus",() -> { try { View showcase=(View)field(activity,"showcase"); return activity.hasWindowFocus() && (Boolean)field(activity,"home") && (Boolean)field(activity,"homeReady") && showcase!=null && showcase.hasFocus(); } catch(Exception e) { return false; } });
+    }
+    static String focused(Activity activity) { String[] name={""}; instrument().runOnMainSync(() -> { View focus=activity.getCurrentFocus(); if(focus!=null && focus.getContentDescription()!=null) name[0]=focus.getContentDescription().toString(); }); return name[0]; }
+    /** From the first card of the start page: Left to the menu on the edge, down to the section, OK. 1 TV, 2 films, 3 series, 5 options. */
+    static void section(Activity activity,int index) throws Exception {
+        home(activity); key(KeyEvent.KEYCODE_DPAD_LEFT); waitFor("Left must lead to the menu",() -> focused(activity).equals("Główna")); for(int i=0;i<index;i++) key(KeyEvent.KEYCODE_DPAD_DOWN); assertEquals(TopBar.LABELS[index],focused(activity)); key(KeyEvent.KEYCODE_DPAD_CENTER);
+    }
+    /** Presses a menu entry wherever the remote is; the page may show the same word. */
+    static void menu(Activity activity,String label) throws Exception { Button[] tabs=(Button[])field(activity,"navigationTabs"); instrument().runOnMainSync(() -> { for(Button tab:tabs) if(label.contentEquals(tab.getText())) tab.performClick(); }); instrument().waitForIdleSync(); }
     static Object field(Object target,String name) throws Exception { java.lang.reflect.Field field=target.getClass().getDeclaredField(name); field.setAccessible(true); return field.get(target); }
     static void invoke(Object target,String name) {
         instrument().runOnMainSync(() -> { try { java.lang.reflect.Method method=target.getClass().getDeclaredMethod(name); method.setAccessible(true); method.invoke(target); } catch(Exception e) { throw new AssertionError(e); } });

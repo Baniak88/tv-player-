@@ -54,8 +54,9 @@ public class TvLiveInfoTest {
         instrument().runOnMainSync(() -> activity.onWindowFocusChanged(true)); assertEquals("Window focus must not reopen a dismissed overlay",View.GONE,bar.getVisibility());
         infoKey(KeyEvent.KEYCODE_INFO); assertEquals(View.VISIBLE,bar.getVisibility());
         infoKey(KeyEvent.KEYCODE_BACK); assertFalse(activity.isFinishing()); assertEquals(View.GONE,bar.getVisibility());
-        // Right opens the player options during live TV (the Fire TV remote's Menu key is easy to miss).
-        infoKey(KeyEvent.KEYCODE_DPAD_RIGHT); waitFor("Right must open live options",() -> node("Ścieżka audio")!=null); key(KeyEvent.KEYCODE_BACK); waitFor("Options must close",activity::hasWindowFocus); assertFalse(activity.isFinishing());
+        // Right opens the programme over the picture; Back closes only the panel. Menu opens the options.
+        TvSidePanels panels=(TvSidePanels)field(activity,"panels"); infoKey(KeyEvent.KEYCODE_DPAD_RIGHT); waitFor("Right must open the programme",() -> panels.open() && find(panels,"Następna audycja")!=null); infoKey(KeyEvent.KEYCODE_BACK); assertFalse(panels.open()); assertFalse(activity.isFinishing());
+        key(KeyEvent.KEYCODE_MENU); waitFor("Menu must open live options",() -> node("Ścieżka audio")!=null); key(KeyEvent.KEYCODE_BACK); waitFor("Options must close",activity::hasWindowFocus); assertFalse(activity.isFinishing());
         infoKey(KeyEvent.KEYCODE_DPAD_CENTER); instrument().runOnMainSync(() -> bar.guide(new GuideRepository.Data(Collections.emptyList(),"",""))); assertNotNull(find(activity.getWindow().getDecorView(),"Brak bieżącego EPG od dostawcy"));
         ExoPlayer current=player(); check("Live fixture not seekable",current::isCurrentMediaItemSeekable);
         instrument().runOnMainSync(() -> { current.pause(); current.seekTo(5000); });

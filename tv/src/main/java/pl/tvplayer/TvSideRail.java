@@ -13,8 +13,8 @@ final class TvSideRail extends FrameLayout {
     final Button[] buttons=new Button[TopBar.LABELS.length];
     private int dp(float value) { return Ui.dp(getContext(),value); }
 
-    TvSideRail(Context context,int active,int inset,IntConsumer choose) {
-        super(context); setBackground(Ui.shape(context,0xA6030C18,0,0)); setClipChildren(false); setClipToPadding(false); setPadding(inset,0,0,0);
+    TvSideRail(Context context,int active,int inset,int insetTop,IntConsumer choose) {
+        super(context); setBackground(Ui.shape(context,0xA6030C18,0,0)); setClipChildren(false); setClipToPadding(false); setPadding(inset,insetTop,0,insetTop);
         View line=new View(context); line.setBackgroundColor(0x12FFFFFF); addView(line,new LayoutParams(Math.max(1,dp(.5f)),-1,Gravity.END));
         View logo=new View(context); logo.setBackground(new Mark()); LayoutParams logoAt=new LayoutParams(dp(30),dp(30),Gravity.TOP|Gravity.START); logoAt.topMargin=dp(17); logoAt.leftMargin=dp(16); addView(logo,logoAt);
         LinearLayout sections=new LinearLayout(context); sections.setOrientation(LinearLayout.VERTICAL); sections.setClipChildren(false); addView(sections,new LayoutParams(dp(WIDTH),-2,Gravity.CENTER_VERTICAL|Gravity.START));

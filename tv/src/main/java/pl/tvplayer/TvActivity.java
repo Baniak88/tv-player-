@@ -215,7 +215,7 @@ public final class TvActivity extends Activity {
         TextClock date=TopBar.clock(this,"EEE, d MMM",14,Ui.MUTED); date.setPadding(dp(16),0,dp(16),0); header.addView(date); header.addView(TopBar.clock(this,"HH:mm",22,Ui.TEXT));
         status.setVisibility(home?View.GONE:View.VISIBLE);
         int inset=page.getPaddingLeft()-dp(TvSideRail.WIDTH+27); if(menu!=null) root.removeView(menu);
-        menu=new TvSideRail(this,activeTab(),inset,index -> { if(index==0) showHome(); else if(index<=3) open(new String[]{"tv","movie","series"}[index-1]); else if(index==4) { if(home) open("movie"); search(); } else if(home) homeOptions(); else catalogOptions(); });
+        menu=new TvSideRail(this,activeTab(),inset,page.getPaddingTop()-dp(17),index -> { if(index==0) showHome(); else if(index<=3) open(new String[]{"tv","movie","series"}[index-1]); else if(index==4) { if(home) open("movie"); search(); } else if(home) homeOptions(); else catalogOptions(); });
         navigationTabs=menu.buttons; root.addView(menu,new FrameLayout.LayoutParams(inset+dp(TvSideRail.WIDTH),-1));
     }
     /** Right from the menu returns to what was selected on the page. */
@@ -738,6 +738,10 @@ rail.setNextFocusUpId(rail.getId()); rail.setNextFocusDownId(rail.getId());
         String token=data.getStringExtra("playback_handoff"),returned=data.getStringExtra("url");
         if(isDestroyed() || isFinishing() || livePreview==null || !section.equals("tv")) { PlaybackHandoff.discard(token); return; }
         Channel channel=null; int index=-1; for(int i=0;i<shown.size();i++) if(shown.get(i).url().equals(returned)) { channel=shown.get(i); index=i; break; }
+        if(channel==null) for(Channel item:items) if(item.url().equals(returned)) { // chosen from another bouquet in the player's panel
+            boolean stars=data.getBooleanExtra("navigation_favorites",false) && isFavorite(item); String chosen=data.getStringExtra("navigation_group"); group=stars?"":chosen!=null && (chosen.isEmpty() || chosen.equals(item.group()))?chosen:item.group(); onlyFavorites=stars; query=""; pausedLocation=null; pendingLocation=null; rebuildGroups();
+            for(int i=0;i<shown.size();i++) if(shown.get(i).url().equals(returned)) { channel=shown.get(i); index=i; break; } break;
+        }
         if(channel==null) { PlaybackHandoff.discard(token); return; }
         int top=pausedLocation==null?0:pausedLocation.top();
         pausedLocation=null; pendingLocation=null; livePreview.receive(token,channel); list.requestFocus(); list.setSelectionFromTop(index,top); rememberLocation();

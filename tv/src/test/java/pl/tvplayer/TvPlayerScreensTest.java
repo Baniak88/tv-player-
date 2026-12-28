@@ -22,8 +22,10 @@ public class TvPlayerScreensTest {
         android.content.Intent intent=new android.content.Intent(Stage.context(),PlayerActivity.class).putExtra("television",true).putExtra("url",c.url()).putExtra("name",c.name()).putExtra("kind",c.kind()).putExtra("group",c.group()).putExtra("epg",c.epgId()).putExtra("guide",c.guideUrl()).putExtra("archiveDays",c.archiveDays()).putExtra("timezone",c.timezone()).putExtra("logo",c.logo()).putExtra("navigation_scope",true).putExtra("navigation_group",c.group()).putExtra("navigation_query","").putExtra("navigation_favorites",false);
         control=Robolectric.buildActivity(PlayerActivity.class,intent).setup(); control.windowFocusChanged(true); return control.get();
     }
+    /** Something behind the panels, because the build machine has no video. */
+    private static void scene(PlayerActivity player) throws Exception { java.io.File file=new java.io.File(System.getProperty("pictures",""),"scene.jpg"); if(!file.exists()) return; android.view.View video=(android.view.View)field(player,"view"); video.setVisibility(android.view.View.INVISIBLE); ((android.view.View)video.getParent()).setBackground(new android.graphics.drawable.BitmapDrawable(player.getResources(),file.getPath())); }
     @Test public void panels() throws Exception {
-        stage.library(); PlayerActivity player=play(stage.station(1)); Stage.run(2500); Stage.picture(player,"player-bar");
+        stage.library(); PlayerActivity player=play(stage.station(1)); scene(player); Stage.run(2500); Stage.picture(player,"player-bar");
         Stage.press(player,LEFT); Stage.until("Channels",() -> Stage.shown(player,"Kanał Pierwszy")); Stage.run(1500); Stage.picture(player,"player-channels");
         Stage.press(player,LEFT,DOWN); Stage.run(1200); assertTrue(Stage.shown(player,"Filmowe")); Stage.picture(player,"player-bouquet");
         Stage.press(player,RIGHT,DOWN,RIGHT); Stage.until("Guide",() -> Stage.shown(player,"TERAZ")); Stage.run(700); Stage.picture(player,"player-both");
@@ -37,4 +39,12 @@ public class TvPlayerScreensTest {
         ActivityController<TvActivity> home=Robolectric.buildActivity(TvActivity.class).setup(); home.windowFocusChanged(true); TvActivity tv=home.get(); Stage.until("Resume tab",() -> Stage.shown(tv,"Oglądaj dalej") && Stage.shown(tv,"Nowe seriale")); Stage.run(500);
         Stage.press(tv,UP,RIGHT,RIGHT); Stage.run(400); Stage.press(tv,DOWN); Stage.run(1200); assertEquals("Morze i cień",Stage.focused(tv)); Stage.picture(tv,"home-resume"); home.pause().stop().destroy();
     }
+    @Test public void returningFromThePlayerFollowsTheChannelChosenThere() throws Exception {
+        stage.library(); ActivityController<TvActivity> home=Robolectric.buildActivity(TvActivity.class).setup(); home.windowFocusChanged(true); TvActivity tv=home.get(); Stage.until("Home",() -> Stage.shown(tv,"Teraz na żywo")); Stage.run(300);
+        Stage.press(tv,LEFT,DOWN,OK); Stage.until("Channels",() -> Stage.shown(tv,"Kanał Pierwszy")); Stage.run(600); Stage.press(tv,DOWN); Stage.run(800); assertTrue(Stage.shown(tv,"Telewizja na żywo · Ogólne"));
+        Channel chosen=stage.station(45); android.content.Intent data=new android.content.Intent().putExtra("url",chosen.url()).putExtra("navigation_group",chosen.group()).putExtra("navigation_favorites",false);
+        java.lang.reflect.Field code=TvActivity.class.getDeclaredField("LIVE_FULLSCREEN"); code.setAccessible(true); tv.onActivityResult(code.getInt(null),android.app.Activity.RESULT_OK,data); Stage.run(500);
+        assertTrue(Stage.shown(tv,"Telewizja na żywo · Sportowe HD/4K")); android.widget.ListView list=(android.widget.ListView)field(tv,"list"); assertEquals(5,list.getSelectedItemPosition()); assertTrue(list.hasFocus()); home.pause().stop().destroy();
+    }
+    private static Object field(Object target,String name) throws Exception { java.lang.reflect.Field field=target.getClass().getDeclaredField(name); field.setAccessible(true); return field.get(target); }
 }

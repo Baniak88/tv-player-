@@ -20,8 +20,7 @@ public class TvSettingsTest {
         new android.util.AtomicFile(new java.io.File(context().getFilesDir(),"tv-account.enc")).delete();
         new LibraryStore(context()).save(Arrays.asList(new Channel("Alfa","https://example.com/a.ts","Sport","","tv"),new Channel("Beta","https://example.com/b.ts","Dzieci","","tv")),Collections.singleton("https://example.com/b.ts"));
         home=(TvActivity)instrument().startActivitySync(new Intent(context(),TvActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK));
-        waitFor("Home missing",() -> find(home.getWindow().getDecorView(),"Kanały i program TV")!=null);
-        waitFor("Home has no input focus",home::hasWindowFocus);
+        home(home);
     }
     @After public void cleanup() { close(home); context().getSharedPreferences("playback-network",0).edit().clear().commit(); context().getSharedPreferences("epg-settings",0).edit().clear().commit(); }
     @Test public void bufferModesPersistAndApplyVideoLimits() throws Exception {
@@ -50,7 +49,7 @@ public class TvSettingsTest {
         invoke(home,"settings"); click("Program TV (EPG): własny link XMLTV"); click("Usuń"); assertNull(EpgSettings.custom(context()));
     }
     @Test public void searchFavoritesAndAllBouquetOrdersWork() throws Exception {
-        key(KeyEvent.KEYCODE_DPAD_CENTER); waitFor("TV catalog missing",() -> find(home.getWindow().getDecorView(),"Sport")!=null);
+        section(home,1); waitFor("TV catalog missing",() -> find(home.getWindow().getDecorView(),"Sport")!=null);
         for(int i=0;i<BouquetOrder.LABELS.length;i++) { click("Opcje"); click("Sortuj"); click(BouquetOrder.LABELS[i]); assertEquals(BouquetOrder.MODES[i],home.getPreferences(0).getString("sort-tv","")); }
         click("Szukaj"); text("Beta"); click("Szukaj");
         waitFor("Search result missing",() -> find(home.getWindow().getDecorView(),"Beta")!=null); assertNull(find(home.getWindow().getDecorView(),"Alfa"));

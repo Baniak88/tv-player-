@@ -188,7 +188,7 @@ final class TvShowcase extends LinearLayout {
         }
         private void move(float part) {
             int chosen=opened(); heroAt=heroFrom+(heroTo-heroFrom)*part; hero.setTranslationX(heroAt);
-            for(int i=0;i<cards.length;i++) { at[i]=from[i]+(to[i]-from[i])*part; cards[i].setTranslationX(at[i]); cards[i].setVisibility(i==chosen && i<items.size() || at[i]<=-card || at[i]>getWidth()+dp(60)?INVISIBLE:VISIBLE); } invalidate();
+            for(int i=0;i<cards.length;i++) { at[i]=from[i]+(to[i]-from[i])*part; cards[i].setTranslationX(at[i]); cards[i].setVisibility(i==chosen && i<items.size() || at[i]<=-card || at[i]>getWidth()+dp(200)?INVISIBLE:VISIBLE); } invalidate();
         }
         void step(int by) { int before=opened(); index+=by; if(opened()!=before) { place(true); pictures(); settle(); } else { describe(); invalidate(); } }
         private void describe() { say(index>=items.size() && !items.isEmpty()?more:items.isEmpty()?hero.spoken():(current().kind().equals("tv")?station(current()):NewestTitles.bare(name(current()))[1])); }
@@ -208,7 +208,7 @@ final class TvShowcase extends LinearLayout {
         void refresh() { if(!tab.equals("live") || items.isEmpty()) return; guides(); }
         void click() { if(items.isEmpty()) { if(welcome) actions.source(); } else if(index>=items.size()) actions.all(tab); else actions.open(items.get(index)); }
         @Override protected void dispatchDraw(Canvas canvas) {
-            canvas.save(); canvas.clipRect(-dp(7),-dp(7),getWidth()+dp(60),getHeight()+dp(7));
+            canvas.save(); canvas.clipRect(-dp(7),-dp(7),getWidth()+dp(200),getHeight()+dp(7));
             if(items.isEmpty()) { ghosts.setColor(0x0DFFFFFF); for(float x=open+gap;x<getWidth()+dp(40);x+=card+gap) canvas.drawRoundRect(x,0,x+card,getHeight(),dp(13),dp(13),ghosts); }
             super.dispatchDraw(canvas); boolean last=index>=items.size() && !items.isEmpty(); float left=last?at[index]:heroAt; if(isFocused()) ring(canvas,left,0,left+(last?card:open),getHeight(),dp(13)); canvas.restore();
         }
@@ -301,7 +301,7 @@ final class TvShowcase extends LinearLayout {
         private void scroll(boolean animate) { int step=width+dp(12),seen=4; float wanted=shift; if(index*step<wanted) wanted=index*step; if((index-seen+1)*step>wanted) wanted=(index-seen+1)*step; if(width==0) wanted=0; shift=wanted; for(View card:cards) { card.animate().cancel(); if(animate) card.animate().translationX(-shift).setDuration(170).setUpdateListener(a -> invalidate()).start(); else card.setTranslationX(-shift); } invalidate(); }
         void step(int by) { index+=by; describe(); scroll(true); refresh(); }
         void click() { if(index>=stations.size()) actions.all("live"); else actions.open(stations.get(index)); }
-        @Override protected void dispatchDraw(Canvas canvas) { canvas.save(); canvas.clipRect(-dp(7),-dp(7),getWidth()+dp(60),getHeight()+dp(7)); super.dispatchDraw(canvas); if(isFocused() && index<cards.size()) { View card=cards.get(index); float x=card.getLeft()+card.getTranslationX(); ring(canvas,x,0,x+card.getWidth(),getHeight(),dp(10)); } canvas.restore(); }
+        @Override protected void dispatchDraw(Canvas canvas) { canvas.save(); canvas.clipRect(-dp(7),-dp(7),getWidth()+dp(200),getHeight()+dp(7)); super.dispatchDraw(canvas); if(isFocused() && index<cards.size()) { View card=cards.get(index); float x=card.getLeft()+card.getTranslationX(); ring(canvas,x,0,x+card.getWidth(),getHeight(),dp(10)); } canvas.restore(); }
     }
     /** What the open channel shows afterwards. */
     private boolean later(Channel channel) {
