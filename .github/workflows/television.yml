@@ -28,7 +28,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: {gradle-version: '8.9'}
       - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
-      - run: gradle :app:testDebugUnitTest :app:lintDebug :tv:lintDebug :tv:assembleDebug :tv:assembleRelease :tv:assembleDebugAndroidTest --no-daemon
+      - run: gradle :app:testDebugUnitTest :tv:testDebugUnitTest :app:lintDebug :tv:lintDebug :tv:assembleDebug :tv:assembleRelease :tv:assembleDebugAndroidTest --no-daemon
       - name: Check signature and launcher
         run: |
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose tv/build/outputs/apk/release/tv-release.apk
@@ -135,18 +135,18 @@ jobs:
           GH_REPO: ${{ github.repository }}
           SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          cp apk/release/tv-release.apk OKTV-Player-TV-2.4.0.apk
+          cp apk/release/tv-release.apk OKTV-Player-TV-2.5.0.apk
           # A fixed file name on the latest release gives Fire TV "Downloader" one permanent link:
           # https://github.com/<owner>/<repo>/releases/latest/download/OKTV-Player-TV.apk
           cp apk/release/tv-release.apk OKTV-Player-TV.apk
-          gh release delete v2.4.0-tv --yes --cleanup-tag || true
-          gh release create v2.4.0-tv --target "$SOURCE_SHA" --latest --title "OKTV Player TV 2.4.0" --notes "Seriale: przyciski Poprzedni i Następny odcinek oraz lista odcinków w odtwarzaczu. Do Mojej listy można dodać cały serial, sezon lub pojedynczy odcinek. Napisy są wyłączone, dopóki ich nie wybierzesz; wybrany język dźwięku i napisów jest zapamiętywany. Instaluje się na poprzednią wersję; konto i ulubione zostają. Samsung 2.18.1: nowa strona startowa „Wystawa” z dużym kafelkiem i zakładkami, przezroczyste panele, które same znikają; ostrzejsze logo kanałów i czytelne nazwy bukietów; strzałka w lewo otwiera bukiety i kanały, w prawo program TV, kanały zmienia CH +/−; nowa strona główna z dużym opisem zaznaczonego tytułu, stabilny odbiór kanałów, automatyczna zmiana na lżejszą wersję przy zacinaniu, wybór innej wersji kanału i pikony kanałów EN. Pakiet Samsung (.wgt) jest niepodpisany i wymaga własnego certyfikatu Samsung."
-          gh release upload v2.4.0-tv OKTV-Player-TV.apk OKTV-Player-TV-2.4.0.apk bundle/OKTV-FireStick-Chromebook.zip "$(find widget -name TV-Player-Samsung-2.18.1-unsigned.wgt -print -quit)"
-          # Keep the current TV release, 2.2.3, 2.2.2 and 0.9.26 (fallbacks), Mi Box packages, the 0.9.16 baseline the Android workflow verifies, Android releases
+          gh release delete v2.5.0-tv --yes --cleanup-tag || true
+          gh release create v2.5.0-tv --target "$SOURCE_SHA" --latest --title "OKTV Player TV 2.5.0" --notes "Fire TV 2.5.0: nowy wygląd, taki jak na Samsungu – menu po lewej, strona startowa „Wystawa” z dużą kartą i zakładkami, granatowe tło z żółtą ramką; podczas oglądania strzałka w lewo otwiera bukiety i kanały, a w prawo program TV. Seriale: przyciski Poprzedni i Następny odcinek oraz lista odcinków w odtwarzaczu. Do Mojej listy można dodać cały serial, sezon lub pojedynczy odcinek. Napisy są wyłączone, dopóki ich nie wybierzesz; wybrany język dźwięku i napisów jest zapamiętywany. Instaluje się na poprzednią wersję; konto i ulubione zostają. Samsung 2.18.1: nowa strona startowa „Wystawa” z dużym kafelkiem i zakładkami, przezroczyste panele, które same znikają; ostrzejsze logo kanałów i czytelne nazwy bukietów; strzałka w lewo otwiera bukiety i kanały, w prawo program TV, kanały zmienia CH +/−; nowa strona główna z dużym opisem zaznaczonego tytułu, stabilny odbiór kanałów, automatyczna zmiana na lżejszą wersję przy zacinaniu, wybór innej wersji kanału i pikony kanałów EN. Pakiet Samsung (.wgt) jest niepodpisany i wymaga własnego certyfikatu Samsung."
+          gh release upload v2.5.0-tv OKTV-Player-TV.apk OKTV-Player-TV-2.5.0.apk bundle/OKTV-FireStick-Chromebook.zip "$(find widget -name TV-Player-Samsung-2.18.1-unsigned.wgt -print -quit)"
+          # Keep the current TV release, 2.4.0, 2.2.3, 2.2.2 and 0.9.26 (fallbacks), Mi Box packages, the 0.9.16 baseline the Android workflow verifies, Android releases
           # (cleaned by their own workflow) and the newest phone 1.x release; delete everything older with its tag.
           newest_phone=$(gh release list --limit 200 --json tagName --jq '[.[].tagName|select(test("^v1\\."))][0] // ""')
           gh release list --limit 200 --json tagName --jq '.[].tagName' | while read -r tag; do
-            case "$tag" in v2.4.0-tv|v2.3.2-tv|v2.3.1-tv|v2.3.0-tv|v2.2.3-tv|v2.2.2-tv|v0.9.26-tv-preview|v0.9.16-tv-preview|*-android|*-mibox-preview|"$newest_phone") continue;; esac
+            case "$tag" in v2.5.0-tv|v2.4.0-tv|v2.3.2-tv|v2.3.1-tv|v2.3.0-tv|v2.2.3-tv|v2.2.2-tv|v0.9.26-tv-preview|v0.9.16-tv-preview|*-android|*-mibox-preview|"$newest_phone") continue;; esac
             gh release delete "$tag" --yes --cleanup-tag || true
           done
 
