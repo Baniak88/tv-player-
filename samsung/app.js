@@ -1,8 +1,8 @@
 (function(){
   'use strict';
   var C=TVCore,L=TVLog,screen=document.getElementById('screen'),status=document.getElementById('status'),modal=document.getElementById('modal'),dialog=document.getElementById('dialog');
-  var state={account:null,section:'tv',home:true,catalogs:{},items:[],groups:[],group:'',query:'',favorites:{},progress:{},onlyFavorites:false,sort:{},series:null,places:{},movie:null,recent:[],loading:false,playing:null,preview:null},focusBeforeModal,loadWorker,guideCache={},guideQueue=[],guideBusy=0,playerToken=0,hideTimer,returnFocus,modalToken=0,preparing=false,pendingPlay=null,modalBack=null,cancelPairing=null,sorted={},feed=null,failed=false,lastLive='',liveCard=null,barGuide=null,strip={rows:[],start:0,first:0,url:''},movieCache={},NEW='\u0001new',FRESH=12*3600000,snapshot={},loads={},retryAt=0,listing=null,grouped=null,newestCache=null,homePlace=null,homeStale=false,homeWaiting=false,artBusy=0,artQueue=[],logTimer,streamStats=null,recovery={tries:0},piconMap=null,piconLoad=null,piconRetry=0,worldLoad=null,slowHosts={},browseTimer,twins=null,scope=null,tongues=null,found=null,look={query:'',section:'movie',from:'home',place:null},held={code:0,times:0,last:0},gridOnly=false,episodeList=null,stage=null,drawer=null,zapList=null,inBar=false,drawerPool=null,seat='',chosen='',steadyFailed={},steadyWorks=false,marksRow=null,flashTimer,cueTimer,cuesOn=false,picked={url:'',audio:'',text:'',due:false},deadLogos={},PREVIEW=[[true,'Włączony'],[false,'Wyłączony']],PICONSET=[[true,'Dopasowane i od dostawcy'],[false,'Tylko od dostawcy']];
-  var VERSION='2.17.0',PUBLIC_EPG='https://epg.ovh/pl.xml',PICONS='https://epg.ovh/pl.xml',settings={stable:false,switching:true,display:'PLAYER_DISPLAY_MODE_LETTER_BOX',titles:{},view:{},epg:'',preview:true,start:'films',log:1,picons:true,lang:{},searches:[],tracks:{}};
+  var state={account:null,section:'tv',home:true,catalogs:{},items:[],groups:[],group:'',query:'',favorites:{},progress:{},onlyFavorites:false,sort:{},series:null,places:{},movie:null,recent:[],loading:false,playing:null,preview:null},focusBeforeModal,loadWorker,guideCache={},guideQueue=[],guideBusy=0,playerToken=0,hideTimer,returnFocus,modalToken=0,preparing=false,pendingPlay=null,modalBack=null,cancelPairing=null,sorted={},feed=null,failed=false,lastLive='',liveCard=null,barGuide=null,strip={rows:[],start:0,first:0,url:''},movieCache={},NEW='\u0001new',FRESH=12*3600000,snapshot={},loads={},retryAt=0,listing=null,grouped=null,newestCache=null,homePlace=null,homeTab='',tabNow='',homeLow=null,tabTimer,homeStale=false,homeWaiting=false,artBusy=0,artQueue=[],logTimer,streamStats=null,recovery={tries:0},piconMap=null,piconLoad=null,piconRetry=0,worldLoad=null,slowHosts={},browseTimer,twins=null,scope=null,tongues=null,found=null,look={query:'',section:'movie',from:'home',place:null},held={code:0,times:0,last:0},gridOnly=false,episodeList=null,stage=null,drawer=null,zapList=null,inBar=false,drawerPool=null,seat='',chosen='',steadyFailed={},steadyWorks=false,marksRow=null,flashTimer,cueTimer,cuesOn=false,picked={url:'',audio:'',text:'',due:false},deadLogos={},PREVIEW=[[true,'Włączony'],[false,'Wyłączony']],PICONSET=[[true,'Dopasowane i od dostawcy'],[false,'Tylko od dostawcy']];
+  var VERSION='2.18.0',PUBLIC_EPG='https://epg.ovh/pl.xml',PICONS='https://epg.ovh/pl.xml',settings={stable:false,switching:true,display:'PLAYER_DISPLAY_MODE_LETTER_BOX',titles:{},view:{},epg:'',preview:true,start:'films',log:1,picons:true,lang:{},searches:[],tracks:{}};
   var DISPLAY=[['PLAYER_DISPLAY_MODE_LETTER_BOX','Zachowaj proporcje'],['PLAYER_DISPLAY_MODE_AUTO_ASPECT_RATIO','Automatycznie'],['PLAYER_DISPLAY_MODE_FULL_SCREEN','Wypełnij ekran']],STRIP=8,START=[['films','Nowe filmy'],['tv','Telewizja na żywo']],STABLE=[[false,'Wyłączony'],[true,'Włączony']],SWITCHING=[[true,'Automatyczna'],[false,'Wyłączona']],TITLES=[['provider','Kolejność dostawcy'],['added','Ostatnio dodane'],['az','Tytuł A–Z'],['za','Tytuł Z–A'],['year','Rok: najnowsze'],['rating','Ocena: najwyższa']],SHORT={added:'najnowsze',az:'A–Z',za:'Z–A',year:'rok',rating:'ocena'},TONGUES={PL:'Polska',EN:'Angielski',UK:'Wielka Brytania',US:'USA',DE:'Niemcy',FR:'Francja',ES:'Hiszpania',IT:'Włochy',NL:'Holandia',PT:'Portugalia',TR:'Turcja',RU:'Rosja',UA:'Ukraina',SE:'Szwecja',NO:'Norwegia',DK:'Dania',FI:'Finlandia',CZ:'Czechy',SK:'Słowacja',RO:'Rumunia',GR:'Grecja',AR:'Arabski',IN:'Indie',BR:'Brazylia',CA:'Kanada','-':'Bez oznaczenia'},BOUQUETS=[['provider','Kolejność dostawcy'],['az','Nazwa A–Z'],['za','Nazwa Z–A'],['count','Najwięcej pozycji']],LOGS=[[1,'Podstawowe'],[2,'Szczegółowe'],[0,'Wyłączone']],VIEWS=[['grid','Siatka plakatów'],['list','Lista']];
   function el(tag,text,cls){var n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
   function button(text,action,cls){var b=el('button',text,cls);b.type='button';b.addEventListener('click',action);return b;}
@@ -25,9 +25,8 @@
   function sideButton(){return screen.querySelector('.sections .active')||screen.querySelector('.sections button');}
   /** From the rail or the top bar back to what the screen shows. */
   function enterContent(){if(listing){listing.focus();if(listing.node.contains(document.activeElement))return;}var target=screen.querySelector('.bouquets .active,.movie-actions button,.home-actions button,.tools button');if(target)target.focus();}
-  function backdrop(url){heroArt('');var art=document.getElementById('backdrop-art');if(!url){art.hidden=true;return;}if(art.src!==url){art.hidden=true;art.onload=function(){art.hidden=false;};art.src=url;}else art.hidden=false;}
+  function backdrop(url){var art=document.getElementById('backdrop-art');if(!url){art.hidden=true;return;}if(art.src!==url){art.hidden=true;art.onload=function(){art.hidden=false;};art.src=url;}else art.hidden=false;}
   /** Wide picture behind the start page; it fades in only when it is ready. */
-  function heroArt(url){var art=document.getElementById('hero-art');document.getElementById('hero-shade').className=url?'on':'';if(!url){art.className='';return;}if(art.getAttribute('src')!==url)art.src=url;art.className='on';}
   function artwork(channel){if(!channel.logo)return'';try{return C.http(channel.logo,state.account.server).toString();}catch(ignore){return'';}}
   function clean(channel){return C.label(channel.name,channel.kind==='tv').name;}
   /** 18619 reads as "18 619"; four digits stay together, as Polish typography asks. */
@@ -56,7 +55,7 @@
   function home(mine){
     endPreview();clearTimeout(browseTimer);state.home=true;state.finding=false;state.mine=mine===true;state.series=null;state.movie=null;empty(screen);backdrop('');listing=null;liveCard=null;artQueue=[];topbar(state.mine?'mine':'');
     if(!state.account){var welcome=el('div',undefined,'welcome'),actions=el('div',undefined,'home-actions');welcome.appendChild(el('h1','Co oglądamy?'));welcome.appendChild(el('p','Dodaj listę telefonem (kod QR) albo wpisz konto Xtream lub adres M3U pilotem.','lead'));actions.appendChild(button('Dodaj listę z telefonu',phoneSource,'primary'));actions.appendChild(button('Dodaj / zmień źródło',sourceDialog));actions.appendChild(button('Ustawienia',settingsMenu));actions.appendChild(button('Wyjście',exit));welcome.appendChild(actions);screen.appendChild(welcome);setStatus('Brak źródła');first(actions);return;}
-    var page=el('div',undefined,'home'+(state.mine?'':' stage')),view=el('div',undefined,'shelves'),track=el('div',undefined,'home-track');stage=null;if(state.mine)page.appendChild(el('h2','Moja lista','page-title'));else{stage=hero();page.appendChild(stage.node);page.addEventListener('focusin',function(event){if(event.target._channel)stage.show(event.target._channel);});}view.appendChild(track);page.appendChild(view);screen.appendChild(page);
+    var page=el('div',undefined,'home'+(state.mine?'':' stage')),view=el('div',undefined,'shelves'),track=el('div',undefined,'home-track');stage=null;if(state.mine)page.appendChild(el('h2','Moja lista','page-title'));else{stage=hero();homeLow=null;clearTimeout(tabTimer);}view.appendChild(track);page.appendChild(view);screen.appendChild(page);
     listing=shelves(view,track);var place=homePlace;homePlace=null;fillHome(place);homeWaiting=!listing.focus();if(homeWaiting)sideButton().focus();setTimeout(prefetch,1200);
     if(!state.mine&&!stations().length&&!(snapshot.tv&&!snapshot.tv.count))ensure('tv').then(function(){fillHome();},function(){});
     // The viewer's own guide link is matched against the whole channel list.
@@ -87,18 +86,39 @@
       if(!items.length)return;var box=el('section',undefined,'shelf row-'+key),head=el('div',undefined,'shelf-head'),row=el('div',undefined,'shelf-row');row._key=key;head.appendChild(el('h3',name));
       if(link){row._link=button(link[0],link[1],'shelf-link');row._link.appendChild(icon('next'));head.appendChild(row._link);}box.appendChild(head);items.forEach(function(channel){row.appendChild(card(channel));});box.appendChild(row);track.appendChild(box);rows.push(row);
     }
-    function newest(kind,name,other){var part=snapshot[kind];if(!part){if(!loads.failed)waiting.push(name);return;}if(part.count)shelf(kind,part.dated?name:other,part.items,posterCard,['Zobacz wszystko',function(){state.places[kind]=part.dated?NEW:'';open(kind);}]);}
     if(state.mine){
       var mine=favourites();shelf('stations','Kanały TV',mine.filter(function(c){return c.kind==='tv';}),showCard);shelf('movie','Filmy',mine.filter(function(c){return c.kind==='movie';}),posterCard);shelf('series','Seriale',favouriteSeries(),posterCard);
       if(!rows.length)track.appendChild(el('p','Lista jest pusta. Przy wybranym kanale, filmie lub serialu naciśnij żółty przycisk pilota albo Info i „Dodaj do ulubionych”.','empty'));
     }else{
-      var channels=stations();function all(){state.places.tv='';open('tv');}
-      function live(){shelf('live','Teraz na żywo',channels,showCard,['Wszystkie kanały',all]);}if(settings.start==='tv')live();else{newest('movie','Ostatnio dodane filmy','Filmy z Twojej biblioteki');live();}shelf('recent','Oglądaj dalej',state.recent.filter(function(c){return c.kind!=='tv';}),posterCard);
-      if(settings.start==='tv')newest('movie','Ostatnio dodane filmy','Filmy z Twojej biblioteki');newest('series','Ostatnio dodane seriale','Seriale z Twojej biblioteki');
+      // The showcase: tabs, one row whose active title opens into a large card, and what is on television now.
+      var channels=stations(),tabs=[],low=homeLow,tabRow;
+      function tab(key,name,items,card,more){if(items.length)tabs.push({key:key,name:name,items:items,card:card,more:more});}
+      function all(){state.places.tv='';open('tv');}
+      function live(){tab('live','Na żywo',channels,showCard,['Wszystkie kanały',all]);}
+      function newest(kind,name,other,more){var part=snapshot[kind];if(!part){if(!loads.failed)waiting.push(other.toLowerCase());return;}tab(kind,part.dated?name:other,part.items,posterCard,[more,function(){state.places[kind]=part.dated?NEW:'';open(kind);}]);}
+      if(settings.start==='tv')live();newest('movie','Nowe filmy','Filmy','Wszystkie filmy');newest('series','Nowe seriale','Seriale','Wszystkie seriale');tab('recent','Oglądaj dalej',state.recent.filter(function(c){return c.kind!=='tv';}),posterCard);if(settings.start!=='tv')live();
+      var current=tabs.filter(function(t){return t.key===homeTab;})[0]||place&&tabs.filter(function(t){return t.key===tabNow;})[0]||tabs[0];
+      if(current){
+        tabNow=current.key;var bar=el('section',undefined,'shelf row-tabs'),lead=el('section',undefined,'shelf showcase row-'+current.key),row=el('div',undefined,'shelf-row');tabRow=el('div',undefined,'shelf-row');tabRow._key='tabs';
+        tabs.forEach(function(t,index){
+          var chip=button(t.name,function(){homeTab=t.key;fillHome({key:'lead',column:0});},t===current?'chip on':'chip');if(t===current)tabRow._last=index;
+          chip.addEventListener('focus',function(){clearTimeout(tabTimer);if(t.key!==tabNow)tabTimer=setTimeout(function(){if(document.activeElement===chip){homeTab=t.key;fillHome({key:'tabs',column:index});}},250);});tabRow.appendChild(chip);
+        });
+        bar.appendChild(tabRow);if(waiting.length)bar.appendChild(el('small','Pobieranie: '+waiting.join(', ')+'…'));track.appendChild(bar);rows.push(tabRow);
+        row._key='lead';row._open=function(card){Array.prototype.forEach.call(row.children,function(other){other.classList.toggle('open',other===card);});stage.show(card._channel,card);};
+        current.items.forEach(function(channel){row.appendChild(current.card(channel));});if(current.more){var more=button('',current.more[1],'more');more.setAttribute('aria-label',current.more[0]);more.appendChild(icon('next'));more.appendChild(el('span',current.more[0]));row.appendChild(more);}
+        lead.appendChild(row);track.appendChild(lead);rows.push(row);rows.lead=1;
+        if(current.key==='live'){var later=el('section',undefined,'shelf later'),line=el('div',undefined,'later-row');later.appendChild(el('h3','Później na tym kanale'));later.appendChild(line);track.appendChild(later);stage.after(line,later);}
+        else{
+          stage.after(null);var same=channels.map(function(c){return c.url;}).join('\n');
+          if(low&&low.same===same){track.appendChild(low.box);rows.push(low.row);}else{shelf('live','Teraz na żywo',channels,showCard,['Wszystkie kanały',all]);homeLow=channels.length?{same:same,box:track.lastElementChild,row:rows[rows.length-1]}:null;}
+        }
+        listing.reset(rows,place);var shown=Array.prototype.filter.call(row.children,function(card){return card._channel&&card._channel.url===stage.url();})[0]||row.children[0];
+        if(!row.querySelector('.open')){row._last=Array.prototype.indexOf.call(row.children,shown);listing.slide(row,shown);}
+        if(resting&&!place){homeWaiting=false;listing.focus();}return;
+      }
+      if(waiting.length){var wait=el('section',undefined,'shelf showcase waiting'),ghosts=el('div',undefined,'shelf-row');wait.appendChild(el('h3','Pobieranie: '+waiting.join(', ')+'…'));for(var i=0;i<4;i++)ghosts.appendChild(el('span',undefined,i?'ghost':'ghost open'));wait.appendChild(ghosts);track.appendChild(wait);}
     }
-    // Shelves still being downloaded wait below the ready ones, so nothing moves under the focus.
-    waiting.forEach(function(name){var wait=el('section',undefined,'shelf waiting'),line=el('div',undefined,'shelf-row'),head=el('div',undefined,'shelf-head');head.appendChild(el('h3',name+' · pobieranie…'));wait.appendChild(head);for(var i=0;i<5;i++)line.appendChild(el('span',undefined,'ghost'));wait.appendChild(line);track.appendChild(wait);});
-    if(stage&&rows.length&&!stage.shown())stage.show(rows[0].children[0]._channel);
     listing.reset(rows,place);if(rows.length&&resting&&!place){homeWaiting=false;listing.focus();}
   }
   /** Description, year, rating and artwork of a film or series; one request per title and session. */
@@ -110,36 +130,39 @@
   function homeCard(channel,cls){var card=button('',opens(channel),cls);card._channel=channel;card.setAttribute('aria-label',clean(channel));card.addEventListener('contextmenu',function(e){e.preventDefault();options(channel);});return card;}
   /** "PL - Tytuł" and "EN| Tytuł": on the start page the language is a small mark, not a part of the title. */
   function bare(name){var m=/^[\s|]*([A-Z]{2,3}|4K)\s*[-–|:]\s+(?=\S)/.exec(name);return m?{name:name.slice(m[0].length),mark:m[1]}:{name:name,mark:''};}
-  /** The focused title in large. Known facts appear at once; the rest is asked for when the focus rests. */
+  /** The active title in large, inside its own card. Known facts appear at once; the rest is asked for when the focus rests. */
   function hero(){
-    var node=el('div',undefined,'hero'),copy=el('div',undefined,'hero-copy'),side=el('div',undefined,'hero-side'),shown=null,timer,turn=0;node.appendChild(copy);node.appendChild(side);
+    var node=el('div',undefined,'hero'),blur=el('img',undefined,'hero-blur'),cover=el('img',undefined,'hero-poster'),wide=el('img',undefined,'hero-wide'),copy=el('div',undefined,'hero-copy'),shown=null,below=null,timer,turn=0;
+    [blur,cover,wide].forEach(function(image){image.alt='';image.hidden=true;node.appendChild(image);});node.appendChild(copy);
     function draw(channel,data){
       var live=channel.kind==='tv',title=bare(data.title||channel.from||clean(channel)),head=el('p',undefined,'hero-head'),facts=[],marks=live?C.label(channel.name,true).tags:title.mark?[title.mark]:[],saved=state.progress[channel.url],heading,bar;empty(copy);
-      if(live){head.appendChild(el('span','NA ŻYWO','live-chip on'));if(data.title)head.appendChild(el('span',clean(channel),'hero-kind'));}else head.appendChild(el('span',saved||channel.from?'Oglądaj dalej':channel.kind==='series'?'Serial':channel.kind==='movie'?'Film':channel.kind==='archive'?'Archiwum':'Odcinek','hero-kind'));
+      if(live){head.appendChild(el('span','NA ŻYWO','live-chip on'));if(data.title)head.appendChild(el('span',clean(channel),'hero-kind'));}else head.appendChild(el('span',saved||channel.from?'Oglądaj dalej':channel.kind==='series'?tabNow==='series'&&snapshot.series&&snapshot.series.dated?'Nowy serial':'Serial':channel.kind==='movie'?tabNow==='movie'&&snapshot.movie&&snapshot.movie.dated?'Nowy film':'Film':channel.kind==='archive'?'Archiwum':'Odcinek','hero-kind'));
       marks.forEach(function(text){head.appendChild(el('span',text,'mark'));});copy.appendChild(head);heading=el('h1',title.name);if(title.name.length>26)heading.className='long';copy.appendChild(heading);
       if(live&&data.end)facts=[C.clock(data.start)+' – '+C.clock(data.end),'jeszcze '+C.length(data.end-Date.now()/1000)];
-      else if(!live){if(channel.from)facts.push(clean(channel));facts=facts.concat([data.year,!channel.from&&data.duration?C.length(data.duration):'',Number(data.rating)>0?'★ '+data.rating:'',String(data.genre||'').split(/\s*[,\/]\s*/).slice(0,2).join(', ')]);if(saved&&saved.duration>saved.position)facts.push('zostało '+C.length((saved.duration-saved.position)/1000));}
+      else if(!live){if(channel.from)facts.push(clean(channel));facts=facts.concat([data.year,!channel.from&&data.duration&&!saved?C.length(data.duration):'',Number(data.rating)>0?'★ '+data.rating:'',String(data.genre||'').split(/\s*[,\/]\s*/).slice(0,2).join(', ')]);if(saved&&saved.duration>saved.position)facts.push('zostało '+C.length((saved.duration-saved.position)/1000));}
       copy.appendChild(el('p',facts.filter(Boolean).join('  ·  '),'hero-facts'));if(live?data.end:saved&&saved.duration){bar=progressBar();copy.appendChild(bar);if(live)setProgress(bar,Date.now()/1000-data.start,data.end-data.start);else setProgress(bar,saved.position,saved.duration);}
       var plot=data.plot||(data.next?'Następnie '+C.clock(data.next.start)+'  '+data.next.title:'');copy.appendChild(el('p',plot,'hero-plot'));
     }
-    function picture(channel,url,mine){
-      if(!url)return;var probe=new Image();probe.onload=function(){if(mine!==turn||!document.contains(node))return;
-        if(probe.naturalWidth>probe.naturalHeight*1.2){empty(side);heroArt(url);}else{empty(side);heroArt('');var poster=el('img',undefined,'hero-poster');poster.alt='';poster.src=url;side.appendChild(poster);}};probe.src=url;
+    function plain(){node.classList.toggle('plain',wide.hidden&&cover.hidden);}
+    function poster(url){blur.hidden=cover.hidden=!url;if(url)blur.src=cover.src=url;plain();}
+    /** A wide picture fills the card; a poster is shown whole, on its own blurred copy. */
+    function picture(url,mine){
+      if(!url)return;var probe=new Image();probe.onload=function(){if(mine!==turn)return;if(probe.naturalWidth>probe.naturalHeight*1.2){wide.src=url;wide.hidden=false;plain();}else poster(url);};probe.src=url;
     }
-    /** Beside a channel: what it shows afterwards. */
+    /** Under a channel: what it shows afterwards. */
     function later(rows){
-      var now=Date.now()/1000,next=rows.filter(function(p){return p.start>now;}).sort(function(a,b){return a.start-b.start;}).slice(0,3);empty(side);if(!next.length)return;var box=el('div',undefined,'hero-later');box.appendChild(el('h4','Później na tym kanale'));
-      next.forEach(function(p){var line=el('p');line.appendChild(el('b',C.clock(p.start)));line.appendChild(el('span',p.title));box.appendChild(line);});side.appendChild(box);
+      if(!below)return;var now=Date.now()/1000,next=rows.filter(function(p){return p.start>now;}).sort(function(a,b){return a.start-b.start;}).slice(0,4);empty(below.line);below.box.classList.toggle('none',!next.length);
+      next.forEach(function(p){var item=el('div',undefined,'next-show');item.appendChild(el('b',C.clock(p.start)));item.appendChild(el('span',p.title));below.line.appendChild(item);});
     }
     function load(channel,mine){
       function current(){return mine===turn&&document.contains(node);}
-      if(channel.kind==='tv'){loadGuide(channel,false).then(function(rows){if(!current())return;var at=C.nowNext(rows,Date.now()/1000);if(at.now){draw(channel,{title:at.now.title,start:at.now.start,end:at.now.end,plot:at.now.description,next:at.next});if(!node._art){later(rows);picture(channel,at.now.image,mine);}node._art=true;}timer=setTimeout(function(){if(current())load(channel,mine);},60000);},function(){});return;}
+      if(channel.kind==='tv'){loadGuide(channel,false).then(function(rows){if(!current())return;var at=C.nowNext(rows,Date.now()/1000);if(at.now){draw(channel,{title:at.now.title,start:at.now.start,end:at.now.end,plot:at.now.description,next:at.next});if(!node._art){later(rows);picture(at.now.image,mine);}node._art=true;}timer=setTimeout(function(){if(current())load(channel,mine);},60000);},function(){});return;}
       var about=channel.kind==='episode'?/^https?:/.test(channel.show||'')?{kind:'series',url:channel.show,name:channel.from||''}:null:channel;if(!about||about.kind==='archive')return;
-      facts(about).then(function(data){if(!current())return;var copy_={};Object.keys(data).forEach(function(key){copy_[key]=data[key];});if(channel.kind==='episode'||channel.from)copy_.title='';draw(channel,copy_);picture(channel,C.link(data.backdrop).replace(/(image\.tmdb\.org\/t\/p\/)(original|w1920[^\/]*)\//,'$1w1280/')||artwork(channel)||C.link(data.cover),mine);});
+      facts(about).then(function(data){if(!current())return;var copy_={};Object.keys(data).forEach(function(key){copy_[key]=data[key];});if(channel.kind==='episode'||channel.from)copy_.title='';draw(channel,copy_);picture(C.link(data.backdrop).replace(/(image\.tmdb\.org\/t\/p\/)(original|w1920[^\/]*)\//,'$1w1280/')||artwork(channel)||C.link(data.cover),mine);});
     }
-    return{node:node,shown:function(){return!!shown;},refresh:function(){if(shown&&shown.kind==='tv'&&document.contains(node)){clearTimeout(timer);node._art=false;load(shown,turn);}},show:function(channel){
-      if(shown&&shown.url===channel.url)return;shown=channel;var mine=++turn,known=movieCache[channel.url];clearTimeout(timer);node._art=false;empty(side);heroArt('');draw(channel,known&&known.loaded?known:{});
-      if(channel.kind!=='tv'&&!known)picture(channel,artwork(channel),mine);timer=setTimeout(function(){if(mine===turn&&document.contains(node))load(channel,mine);},300);}};
+    return{url:function(){return shown&&shown.url;},after:function(line,box){below=line?{line:line,box:box}:null;if(shown&&shown.kind==='tv')shown=null;},refresh:function(){if(shown&&shown.kind==='tv'&&document.contains(node)){clearTimeout(timer);node._art=false;load(shown,turn);}},show:function(channel,card){
+      if(node.parentNode!==card)card.appendChild(node);if(shown&&shown.url===channel.url)return;shown=channel;var mine=++turn,known=movieCache[channel.url],own=channel.kind==='tv'?'':artwork(channel);clearTimeout(timer);node._art=false;wide.hidden=true;poster('');if(below)later([]);draw(channel,known&&known.loaded?known:{});
+      backdrop(own);picture(own,mine);timer=setTimeout(function(){if(mine===turn&&document.contains(node))load(channel,mine);},300);}};
   }
   /** What is on a channel now, told in words: small channel logos looked poor in large cards. */
   function showCard(channel){
@@ -163,24 +186,27 @@
   function pumpArt(){while(artBusy<2&&artQueue.length){artBusy++;var done=function(){artBusy--;pumpArt();};artQueue.shift()().then(done,done);}}
   /** Rows of cards that slide sideways; the page moves by whole rows, only as far as the active one needs. */
   function shelves(node,track,exits){
-    // Under the large title the active row comes first, unless everything below it fits anyway.
-    var rows=[],at=0,column=0,top=0,timer,moved=false,led=node.parentNode.classList.contains('stage');
-    function end(){var last=track.lastElementChild;return last.offsetTop+last.offsetHeight;}
+    var rows=[],at=0,column=0,top=0,timer,moved=false;
     function cards(row){var list=Array.prototype.slice.call((row||rows[at]).children),link=(row||rows[at])._link;return link?list.concat(link):list;}
     function draw(){
-      var row=rows[at],card=cards()[column],box=row.parentNode;if(at<top)top=at;if(led){top=at;while(top>0&&end()-rows[top-1].parentNode.offsetTop<=node.clientHeight+24)top--;}else while(top<at&&box.offsetTop+box.offsetHeight-rows[top].parentNode.offsetTop>node.clientHeight+24)top++;track.style.transform='translateY('+-rows[top].parentNode.offsetTop+'px)';
-      if(card!==row._link){var x=row._x||0,left=card.offsetLeft,right=left+card.offsetWidth,width=track.clientWidth;if(left<x)x=left;if(right>x+width)x=right-width;row._x=x;row.style.transform='translateX('+-x+'px)';}
+      var row=rows[at],card=cards()[column],box=row.parentNode;if(at<top)top=at;while(top<at&&box.offsetTop+box.offsetHeight-rows[top].parentNode.offsetTop>node.clientHeight+24)top++;track.style.transform='translateY('+-rows[top].parentNode.offsetTop+'px)';
+      slide(row,card);
       rows.forEach(function(other,index){other.parentNode.classList.toggle('past',index<top);});clearTimeout(timer);timer=setTimeout(settle,120);
+    }
+    /** In the showcase the active card opens and stands first; elsewhere a row moves only as far as needed. */
+    function slide(row,card){
+      if(card===row._link)return;var opens=row._open&&card._channel;if(opens)row._open(card);var x=row._x||0,left=card.offsetLeft,right=left+card.offsetWidth,width=track.clientWidth,last=row.lastElementChild;
+      if(opens)x=Math.max(0,Math.min(left,last.offsetLeft+last.offsetWidth-width));else{if(left<x)x=left;if(right>x+width)x=right-width;}row._x=x;row.style.transform='translateX('+-x+'px)';
     }
     function settle(){if(!document.contains(node))return;rows.forEach(function(row,index){if(index<top-1||index>top+3)return;Array.prototype.forEach.call(row.children,function(card){if(card._load&&card.offsetLeft<(row._x||0)+track.clientWidth*1.3){var load=card._load;card._load=null;load();}});});}
     function focus(){if(!rows.length)return false;column=Math.max(0,Math.min(column,cards().length-1));cards()[column].focus();draw();node.scrollTop=node.scrollLeft=0;return true;}
-    function go(place){at=0;rows.forEach(function(row,index){if(row._key===place.key)at=index;});column=place.column;cards().forEach(function(card,index){if(place.url&&card._channel&&card._channel.url===place.url)column=index;});focus();}
+    function go(place){at=rows.lead||0;rows.forEach(function(row,index){if(row._key===place.key)at=index;});column=place.column;cards().forEach(function(card,index){if(place.url&&card._channel&&card._channel.url===place.url)column=index;});focus();}
     // A pointer press must not slide the card away before the click arrives.
     node.addEventListener('mousedown',function(event){event.preventDefault();});
     node.addEventListener('focusin',function(event){rows.some(function(row,index){var hit=cards(row).indexOf(event.target);if(hit<0)return false;if(index!==at||hit!==column){rows[at]._last=column;at=index;column=hit;draw();node.scrollTop=node.scrollLeft=0;}return true;});});
-    return{node:node,track:track,focus:focus,shown:function(card){return!!rows[at]&&cards().indexOf(card)>=0;},
-      place:function(){var active=document.activeElement;return node.contains(active)&&rows[at]&&(moved||at||column)?{key:rows[at]._key,url:active._channel&&active._channel.url,column:column}:null;},
-      reset:function(next,place){var inside=!document.contains(rows[at]||node)||node.contains(document.activeElement);rows=next;at=0;column=0;top=0;if(!rows.length)return;if(place)go(place);else{draw();if(inside&&document.activeElement===document.body)focus();}settle();},
+    return{node:node,track:track,focus:focus,slide:slide,shown:function(card){return!!rows[at]&&cards().indexOf(card)>=0;},
+      place:function(){var active=document.activeElement;return node.contains(active)&&rows[at]&&(moved||at!==(rows.lead||0)||column)?{key:rows[at]._key,url:active._channel&&active._channel.url,column:column}:null;},
+      reset:function(next,place){var inside=!document.contains(rows[at]||node)||node.contains(document.activeElement);rows=next;at=rows.lead||0;column=0;top=0;if(!rows.length)return;if(place)go(place);else{draw();if(inside&&document.activeElement===document.body)focus();}settle();},
       move:function(code){
         moved=true;var list=cards();if(code===37){if(column){column=list[column]===rows[at]._link?rows[at]._last||0:column-1;focus();}else if(exits)exits.left();else sideButton().focus();return true;}
         if(code===39){if(column<list.length-1){if(list[column+1]===rows[at]._link)rows[at]._last=column;column++;focus();}return true;}
@@ -529,7 +555,7 @@
   }
   function about(){message('OKTV Player Samsung '+VERSION+'\n\nStrzałki — nawigacja\nOK — wybierz, na liście TV podgląd, drugie OK pełny ekran\nPodczas filmu ←→ — przewijanie o 30 s\nPodczas oglądania kanału: ← bukiety i kanały, → program TV, OK — pasek\nKanał +/− — zmiana kanału lub odcinka podczas oglądania; na liście Kanał +/− przewija o ekran\nNiebieski / Info — opcje pozycji\nŻółty — ulubione\nWstecz — powrót\n\nWłasne listy M3U i konta Xtream. Program TV i archiwum zależą od dostawcy.',settingsMenu);}
   function clearLibrary(){menu('Usunąć bibliotekę?',[['Usuń wszystko',function(){TVStorage.clear().then(function(){state.account=null;state.catalogs={};state.items=[];state.favorites={};state.progress={};state.recent=[];snapshot={};loads={};state.places={};movieCache={};lastLive='';state.sort={};guideCache={};feed=null;sorted={};guard(null);saveSettings();closeModal();home();},function(){message('Nie udało się usunąć biblioteki z pamięci telewizora.',settingsMenu);});}]],settingsMenu);dialog.insertBefore(el('p','Źródło, kanały, filmy, seriale i ulubione zostaną usunięte z telewizora. Konto u dostawcy pozostaje bez zmian.'),dialog.children[1]);dialog.lastChild.focus();}
-  function settingsMenu(){menu('Ustawienia',[['Dodaj listę z telefonu',phoneSource],['Źródło: dodaj lub zmień',function(){sourceDialog(settingsMenu);}],['Źródło: odśwież bibliotekę',refresh],['Konto i biblioteka',accountInfo],['Stabilny odbiór',function(){chooseStable(settingsMenu);},label(STABLE,settings.stable)],['Zmiana wersji przy zacinaniu',chooseSwitching,label(SWITCHING,settings.switching)],['Format obrazu',function(){chooseDisplay(settingsMenu);},label(DISPLAY,settings.display)],['Strona główna zaczyna się od',function(){choose('Strona główna zaczyna się od',START,settings.start,function(value){settings.start=value;saveSettings();homePlace=null;if(state.home){home(state.mine);settingsMenu();}},settingsMenu);},label(START,settings.start)],['Podgląd kanału na liście TV',function(){choose('Podgląd kanału na liście TV',PREVIEW,settings.preview,function(value){settings.preview=value;saveSettings();if(!value)endPreview();applied('tv',settingsMenu);},settingsMenu);},label(PREVIEW,settings.preview)],['Picony kanałów',choosePicons,label(PICONSET,settings.picons)],['Program TV (EPG): własny link XMLTV',guideSettings,settings.epg?'Własny link':'EPG dostawcy'],['Biblioteka: kolejność i widok',librarySettings],['Diagnostyka i logi',diagnostics,label(LOGS,settings.log)],['O aplikacji',about],['Usuń bibliotekę',clearLibrary]]);dialog.classList.add('settings');}
+  function settingsMenu(){menu('Ustawienia',[['Dodaj listę z telefonu',phoneSource],['Źródło: dodaj lub zmień',function(){sourceDialog(settingsMenu);}],['Źródło: odśwież bibliotekę',refresh],['Konto i biblioteka',accountInfo],['Stabilny odbiór',function(){chooseStable(settingsMenu);},label(STABLE,settings.stable)],['Zmiana wersji przy zacinaniu',chooseSwitching,label(SWITCHING,settings.switching)],['Format obrazu',function(){chooseDisplay(settingsMenu);},label(DISPLAY,settings.display)],['Strona główna zaczyna się od',function(){choose('Strona główna zaczyna się od',START,settings.start,function(value){settings.start=value;saveSettings();homePlace=null;homeTab='';if(state.home){home(state.mine);settingsMenu();}},settingsMenu);},label(START,settings.start)],['Podgląd kanału na liście TV',function(){choose('Podgląd kanału na liście TV',PREVIEW,settings.preview,function(value){settings.preview=value;saveSettings();if(!value)endPreview();applied('tv',settingsMenu);},settingsMenu);},label(PREVIEW,settings.preview)],['Picony kanałów',choosePicons,label(PICONSET,settings.picons)],['Program TV (EPG): własny link XMLTV',guideSettings,settings.epg?'Własny link':'EPG dostawcy'],['Biblioteka: kolejność i widok',librarySettings],['Diagnostyka i logi',diagnostics,label(LOGS,settings.log)],['O aplikacji',about],['Usuń bibliotekę',clearLibrary]]);dialog.classList.add('settings');}
   /*
    * Favourites hold channels, films, whole series, whole seasons and single episodes. A saved series covers all of its
    * episodes, also those the provider adds later. Taking one episode out of a saved season or series keeps the rest.
