@@ -343,7 +343,7 @@ span+.land{margin:0 0 0 10px}
 
 /* Panels over the picture: bouquets with channels on the left, the programme on the right. */
 #drawer{position:absolute;z-index:3;top:0;left:0;right:0;bottom:0}
-.side-panel{position:absolute;top:0;bottom:0;padding:36px 32px 0;background:linear-gradient(rgba(7,20,35,.72),rgba(4,12,22,.76));text-shadow:0 1px 4px rgba(0,0,0,.75);animation:panel-in .18s ease-out;transition:opacity .25s ease-out}
+.side-panel{position:absolute;top:0;bottom:0;padding:36px 32px 0;background:linear-gradient(rgba(7,20,35,.77),rgba(4,12,22,.81));text-shadow:0 1px 4px rgba(0,0,0,.75);animation:panel-in .18s ease-out;transition:opacity .25s ease-out}
 .leaving .side-panel{opacity:0}
 .channels-panel{left:0;width:1160px;border-right:1px solid rgba(255,255,255,.12)}
 .guide-panel{right:0;width:760px;border-left:1px solid rgba(255,255,255,.12)}
