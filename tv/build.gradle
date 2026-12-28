@@ -8,9 +8,11 @@ android {
         applicationId 'pl.tvplayer.television'
         minSdk 25
         targetSdk 35
-        versionCode 38
-        versionName '2.4.0'
+        versionCode 39
+        versionName '2.5.0'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+        // Colours of the shared screens: navy on the TV, slate on phones.
+        buildConfigField 'boolean', 'NAVY', 'true'
     }
     signingConfigs {
         preview {
@@ -27,11 +29,15 @@ android {
         release { signingConfig signingConfigs.preview; debuggable false; minifyEnabled false }
     }
     sourceSets {
+        // Navy dialogs; the phone app shares src/main/res and keeps its slate ones.
+        debug { res.srcDirs += ['src/navy/res'] }
+        release { res.srcDirs += ['src/navy/res'] }
         main {
             java.srcDirs = ['src/main/java', '../app/src/main/java']
             res.srcDirs = ['src/main/res', '../app/src/main/res']
         }
     }
+    testOptions { unitTests { includeAndroidResources true; returnDefaultValues true; all { maxHeapSize '2g'; maxParallelForks 3; testLogging.showStandardStreams=true; systemProperty 'robolectric.pixelCopyRenderMode','hardware'; systemProperty 'shots',System.getProperty('shots',''); systemProperty 'pictures',System.getProperty('pictures',''); if(System.getProperty('robolectric.dependency.repo.url')) systemProperty 'robolectric.dependency.repo.url',System.getProperty('robolectric.dependency.repo.url') } } }
     compileOptions { coreLibraryDesugaringEnabled true; sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 dependencies {
@@ -49,6 +55,10 @@ dependencies {
     implementation 'org.jellyfin.media3:media3-ffmpeg-decoder:1.5.0+1'
     implementation 'com.squareup.okhttp3:okhttp:4.12.0'
     implementation 'com.google.code.gson:gson:2.11.0'
+    // The TV screens on the build machine: remote control paths and pictures of every screen without an emulator.
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.14.1'
+    testImplementation 'com.squareup.okhttp3:mockwebserver:4.12.0'
     androidTestImplementation 'com.squareup.okhttp3:mockwebserver:4.12.0'
     androidTestImplementation 'androidx.test:runner:1.6.2'
     androidTestImplementation 'androidx.test.ext:junit:1.2.1'

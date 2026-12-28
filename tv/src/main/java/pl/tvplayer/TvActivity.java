@@ -57,7 +57,11 @@ public final class TvActivity extends Activity {
     private TvBrowseState pendingLocation,parentLocation;
     private TvBrowseState pausedLocation;
     private TvBrowseState homeRecovery;
-    private List<TvShelfCatalog.Shelf> homePreview=Collections.emptyList();
+    /** Start page contents, prepared in the background and shown part by part. */
+    private TvShowcase showcase; private TvFacts facts; private FrameLayout root; private TvSideRail menu;
+    private NewestTitles.Result newMovies,newSeries; private List<Channel> stations=Collections.emptyList(),unfinished=Collections.emptyList(); private Map<String,LibraryStore.Watched> watched=Collections.emptyMap();
+    private final ExecutorService homeWorker=Executors.newSingleThreadExecutor(task -> { Thread thread=new Thread(task,"tv-home"); thread.setPriority(Thread.NORM_PRIORITY-1); return thread; });
+    private boolean homeReady;
     private int homeRequest;
     private final com.google.gson.Gson json=new com.google.gson.Gson();
     private static final int TV_BG=Ui.BG,TV_BLUE=Ui.ACCENT;
@@ -140,17 +144,20 @@ public final class TvActivity extends Activity {
         build(); loadAccount();
     }
     private void loadAccount() {
-        worker.execute(() -> { try { account=new TvAccountStore(this).load(); } catch(Exception ignored) {} runOnUiThread(() -> { if(!isDestroyed()) { noSource=account==null; if(noSource && home && hero!=null) hero.welcome(); if(!home) load(section); else status.setText(account==null?"Dodaj konto Xtream lub adres listy M3U, aby rozpocząć.":"Biblioteka jest gotowa. Wybierz TV, filmy lub seriale."); } }); });
+        worker.execute(() -> { try { account=new TvAccountStore(this).load(); } catch(Exception ignored) {} runOnUiThread(() -> { if(!isDestroyed()) { accountRead=true; if(!home) load(section); else fillHome(); } }); });
     }
     private void build() {
-        page=column(); page.setBackgroundColor(0); DisplaySettings.pad(page,dp(32),dp(14),dp(32),dp(8)); // overscan-safe sides; Fire TV "Calibrate display" covers the rest
-        header=new LinearLayout(this); LinearLayout.LayoutParams headerSize=new LinearLayout.LayoutParams(-1,dp(48)); headerSize.bottomMargin=dp(8); page.addView(header,headerSize);
-        body=column(); page.addView(body,new LinearLayout.LayoutParams(-1,0,1));
+        page=column(); page.setBackgroundColor(0); page.setClipChildren(false); page.setClipToPadding(false); DisplaySettings.pad(page,dp(TvSideRail.WIDTH+27),dp(17),dp(34),dp(7)); // the menu takes the left edge; Fire TV "Calibrate display" covers cropped screens
+        header=new LinearLayout(this); header.setGravity(Gravity.CENTER_VERTICAL); page.addView(header,new LinearLayout.LayoutParams(-1,dp(34)));
+        body=column(); body.setClipChildren(false); LinearLayout.LayoutParams bodySize=new LinearLayout.LayoutParams(-1,0,1); bodySize.topMargin=dp(12); page.addView(body,bodySize);
         status=text("",13,Ui.MUTED); status.setSingleLine(true); status.setEllipsize(android.text.TextUtils.TruncateAt.END); status.setGravity(Gravity.CENTER_VERTICAL); page.addView(status,new LinearLayout.LayoutParams(-1,dp(24)));
-        // One backdrop for every screen: slate, warmed by a soft glow of the selected title's artwork.
-        FrameLayout root=new FrameLayout(this); root.setBackgroundColor(Ui.BG);
+        // One backdrop for every screen: navy, warmed by a soft glow of the selected title's artwork.
+        root=new FrameLayout(this); root.setBackgroundColor(Ui.BG); root.setClipChildren(false);
         backdrop=new BackdropView(this); root.addView(backdrop,new FrameLayout.LayoutParams(-1,-1));
-        root.addView(page,new FrameLayout.LayoutParams(-1,-1));
+        root.addView(page,new FrameLayout.LayoutParams(-1,-1)); facts=new TvFacts(this);
+        notice=text("",14,Ui.TEXT); notice.setSingleLine(true); notice.setEllipsize(android.text.TextUtils.TruncateAt.END); notice.setPadding(dp(14),dp(8),dp(14),dp(8)); notice.setBackground(Ui.shape(this,Ui.shade(0xF0),10,0x33FFFFFF)); notice.setVisibility(View.GONE);
+        FrameLayout.LayoutParams noticeAt=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.END); noticeAt.rightMargin=dp(34); noticeAt.leftMargin=dp(TvSideRail.WIDTH+27); noticeAt.bottomMargin=dp(12); root.addView(notice,noticeAt);
+        status.addTextChangedListener(new android.text.TextWatcher() { public void beforeTextChanged(CharSequence text,int a,int b,int c) {} public void onTextChanged(CharSequence text,int a,int b,int c) {} public void afterTextChanged(android.text.Editable text) { announce(); } });
         setContentView(root); Ui.localize(root);
         if(home) showHome(); else showCatalog();
     }
@@ -164,6 +171,7 @@ public final class TvActivity extends Activity {
         Channel selected=selected(); int selectedIndex=selected==null?0:Math.max(0,shown.indexOf(selected));
         int first=0,top=0,categoryFirst=0,categoryTop=0; boolean focused=false; String shelfKey=""; int shelfIndex=0;
         if(shelves!=null) { first=shelves.firstVisible(); top=shelves.offset(); categoryFirst=shelves.horizontalFirst(); categoryTop=shelves.horizontalOffset(); focused=shelves.hasFocus(); shelfKey=shelves.shelf(); shelfIndex=shelves.index(); }
+        else if(showcase!=null) { shelfKey=showcase.moved()?showcase.tab():""; shelfIndex=showcase.index(); focused=showcase.hasFocus(); }
         else if(list!=null && posters!=null) {
             AbsListView content=contentView(); first=content.getFirstVisiblePosition(); View chosen=content.getSelectedView(); top=chosen==null?0:chosen.getTop(); focused=content.hasFocus();
             if(bouquets!=null) { categoryFirst=bouquets.getSelectedItemPosition(); View selectedCategory=bouquets.getSelectedView(); categoryTop=selectedCategory==null?0:selectedCategory.getTop(); }
@@ -176,7 +184,7 @@ public final class TvActivity extends Activity {
         if(!home) edit.putString("last-browse",json.toJson(location)).putString("section-"+section,json.toJson(location)); edit.apply();
     }
     private void restoreLocation(TvBrowseState location) {
-        if(location==null || location.home()) { showHome(); return; }
+        if(location==null || location.home()) { pendingLocation=location; showHome(); return; }
         generation++; busy=false; applyLocation(location); catalogReady=false; items=new ArrayList<>(); shown=new ArrayList<>(); groups=new ArrayList<>(); seriesFolders=Collections.emptyMap(); showCatalog(); focusNavigation(); load(section);
     }
     private void restoreContent(TvBrowseState location) {
@@ -195,9 +203,23 @@ public final class TvActivity extends Activity {
     }
     private boolean shelfLayout() { return !section.equals("tv") && seriesTitle.isEmpty() && !catalogGrid && navigationStore().getString("view-"+section,"shelves").equals("shelves"); }
     private int activeTab() { return home?0:section.equals("tv")?1:section.equals("movie")?2:3; }
+    /** The start page has no status line; what happens in the background appears there for a few seconds. */
+    private TextView notice; private boolean quiet;
+    private final Runnable hideNotice=() -> notice.setVisibility(View.GONE);
+    private void announce() { ui.removeCallbacks(hideNotice); boolean show=home && !quiet && status.getText().length()>0; notice.setVisibility(show?View.VISIBLE:View.GONE); if(show) { notice.setText(status.getText()); ui.postDelayed(hideNotice,7000); } }
+    private void calm() { quiet=true; status.setText(""); quiet=false; }
     private void addNavigation() {
-        navigationTabs=TopBar.build(header,activeTab(),index -> { if(index==0) showHome(); else if(index<=3) open(new String[]{"tv","movie","series"}[index-1]); else if(index==4) { if(home) open("movie"); search(); } else if(home) homeOptions(); else catalogOptions(); });
+        header.removeAllViews();
+        if(home) { TextView brand=text("",27,Ui.TEXT); brand.setTypeface(Typeface.create("sans-serif-black",Typeface.NORMAL)); brand.setLetterSpacing(-.05f); brand.setIncludeFontPadding(false); android.text.SpannableString logo=new android.text.SpannableString(Ui.BRAND); logo.setSpan(new android.text.style.ForegroundColorSpan(Ui.TV_GOLD),2,4,0); brand.setText(logo); header.addView(brand,new LinearLayout.LayoutParams(0,-2,1)); }
+        else { heading=text(title(section),22,Ui.TEXT); heading.setTypeface(null,Typeface.BOLD); heading.setSingleLine(true); heading.setEllipsize(android.text.TextUtils.TruncateAt.END); header.addView(heading,new LinearLayout.LayoutParams(0,-2,1)); }
+        TextClock date=TopBar.clock(this,"EEE, d MMM",14,Ui.MUTED); date.setPadding(dp(16),0,dp(16),0); header.addView(date); header.addView(TopBar.clock(this,"HH:mm",22,Ui.TEXT));
+        status.setVisibility(home?View.GONE:View.VISIBLE);
+        int inset=page.getPaddingLeft()-dp(TvSideRail.WIDTH+27); if(menu!=null) root.removeView(menu);
+        menu=new TvSideRail(this,activeTab(),inset,index -> { if(index==0) showHome(); else if(index<=3) open(new String[]{"tv","movie","series"}[index-1]); else if(index==4) { if(home) open("movie"); search(); } else if(home) homeOptions(); else catalogOptions(); });
+        navigationTabs=menu.buttons; root.addView(menu,new FrameLayout.LayoutParams(inset+dp(TvSideRail.WIDTH),-1));
     }
+    /** Right from the menu returns to what was selected on the page. */
+    private void focusContent() { if(home) { if(showcase!=null) showcase.focusCurrent(); } else if(shelves!=null) shelves.focusCurrent(); else if(bouquets!=null) { if(bouquets.getVisibility()==View.VISIBLE) bouquets.requestFocus(); else contentView().requestFocus(); } }
     private static String focusName(View view) { return view==null?"null":view.getClass().getSimpleName()+(view.getContentDescription()!=null?"/"+view.getContentDescription():view instanceof TextView?"/"+((TextView)view).getText():""); }
     private void focusNavigation() { if(BuildConfig.DEBUG) { StackTraceElement[] from=new Throwable().getStackTrace(); TvShelfView.trace("focusNavigation from "+(from.length>1?from[1].getMethodName()+":"+from[1].getLineNumber():"?")+(from.length>2?" < "+from[2].getMethodName()+":"+from[2].getLineNumber():"")); } if(navigationTabs!=null) navigationTabs[activeTab()].requestFocus(); }
     private TvShelfView createShelves() {
@@ -205,35 +227,53 @@ public final class TvActivity extends Activity {
             public void selected(Channel channel,String row,int index) { describeCard(channel,row); }
             public void open(Channel channel) { openCard(channel); }
             public void more(TvShelfCatalog.Shelf row) { openShelfGrid(row); }
-            public void options(Channel channel) { if(!channel.kind().equals("shortcut")) TvActivity.this.options(channel); }
-            public void navigation() { focusNavigation(); }
+            public void options(Channel channel) { TvActivity.this.options(channel); }
+            public void navigation() { }
         });
     }
-    private void clearCatalogViews() { if(livePreview!=null) { livePreview.destroy(); livePreview=null; } shelves=null; hero=null; emptyState=null; list=null; posters=null; bouquets=null; rail=null; rows=null; covers=null; selectionInfo=null; }
-    private void openCard(Channel channel) { if(channel.url().startsWith("section:")) open(channel.url().substring(8)); else if(channel.url().equals("action:resume")) restoreLocation(readLocation(navigationStore().getString("last-browse",""))); else select(channel); }
+    private void clearCatalogViews() { if(livePreview!=null) { livePreview.destroy(); livePreview=null; } shelves=null; showcase=null; hero=null; emptyState=null; list=null; posters=null; bouquets=null; rail=null; rows=null; covers=null; selectionInfo=null; }
+    private void openCard(Channel channel) {
+        if(!home) { select(channel); return; }
+        LibraryStore.Watched seen=watched.get(channel.url()); rememberLocation();
+        if(channel.kind().equals("tv")) play(channel);
+        else if(channel.kind().equals("episode")) { startActivity(playerIntent(channel).putExtra("episodes_series",seen==null?"":seen.seriesUrl()).putExtra("series_title",seen==null?"":seen.series()).putExtra("series_art",seen==null?"":seen.art())); }
+        // A series put together from a playlist opens as a folder of the series section; Back returns here.
+        else if(channel.url().startsWith("local-series:")) { TvBrowseState here=location(); restoreLocation(new TvBrowseState(false,"series","","",false,channel.url(),channel.name(),"","",0,0,0,0,0,true,false,"",0,here)); }
+        else select(channel);
+    }
     private void showHome() {
         busy=false; generation++;
         if(!home && list!=null || !home && shelves!=null) rememberLocation();
-        homeRecovery=pendingLocation!=null && pendingLocation.home()?pendingLocation:null;
+        homeRecovery=pendingLocation!=null && pendingLocation.home() && !pendingLocation.shelfKey().isEmpty()?pendingLocation:null;
         home=true; seriesTitle=""; parentLocation=null; catalogGrid=false; pendingLocation=null; ui.removeCallbacks(guideRows); body.removeAllViews(); clearCatalogViews(); addNavigation();
-        // No page title on home: the three centred section tiles are the page. The detached heading keeps shared code simple.
-        heading=text("",22,Ui.TEXT);
-        boolean compact=getResources().getDisplayMetrics().heightPixels/getResources().getDisplayMetrics().density<650; hero=new HeroBanner(this,compact); hero.show("Wybierz coś na dziś","Filmy i seriale od Twojego dostawcy"); body.addView(hero,new LinearLayout.LayoutParams(-1,dp(compact?82:124)));
-        shelves=createShelves(); body.addView(shelves,new LinearLayout.LayoutParams(-1,0,1)); showHomeRows(true);
-        status.setText(account==null?"Dodaj źródło w Opcje → Źródło → Dodaj przez telefon":"← → wybierz  ·  OK otwórz  ·  ↓ Twoja biblioteka  ·  Menu opcje");
-        rememberLocation(); loadHomePreviews(); showBackdrop(); ui.postDelayed(this::prefetchLibrary,1200);
+        heading=text("",22,Ui.TEXT); // detached: shared code may name the page, the start page shows the brand instead
+        showcase=new TvShowcase(this,facts,new TvShowcase.Actions() {
+            public void open(Channel channel) { openCard(channel); }
+            public void all(String tab) { String kind=tab.equals("live")?"tv":tab; TvActivity.this.open(kind); }
+            public void options(Channel channel) { if(channel.kind().equals("episode")) openCard(channel); else TvActivity.this.options(channel); }
+            public void picture(String url) { glow(url,0); }
+            public void source() { sourceDialog(); }
+        });
+        body.addView(showcase,new LinearLayout.LayoutParams(-1,-1)); calm(); showBackdrop(); fillHome(); showcase.focusCurrent();
+        rememberLocation(); loadHome(); ui.postDelayed(this::prefetchLibrary,1200);
     }
-    private void showHomeRows(boolean focus) {
-        if(!home || shelves==null) return;
-        List<Channel> shortcuts=new ArrayList<>(); shortcuts.add(new Channel("Telewizja na żywo","section:tv",countLine("tv"),"","shortcut")); shortcuts.add(new Channel("Filmy","section:movie",countLine("movie"),"","shortcut")); shortcuts.add(new Channel("Seriale","section:series",countLine("series"),"","shortcut"));
-        List<TvShelfCatalog.Shelf> rows=new ArrayList<>(); rows.add(new TvShelfCatalog.Shelf("start","Oglądaj",shortcuts,shortcuts.size())); rows.addAll(homePreview);
-        TvBrowseState anchor=homeRecovery!=null?homeRecovery:focus?null:location(); boolean ready=homeRecovery==null || rows.stream().anyMatch(row -> row.key().equals(homeRecovery.shelfKey()));
-        shelves.submit(rows,anchor,ready && (homeRecovery!=null || focus || shelves.hasFocus())); if(ready) homeRecovery=null;
+    /** Shows what is already known; called again whenever another part of the start page is ready. */
+    private void fillHome() {
+        if(!home || showcase==null) return;
+        List<TvShowcase.Tab> tabs=new ArrayList<>();
+        if(newMovies!=null && !newMovies.items().isEmpty()) tabs.add(new TvShowcase.Tab("movie",newMovies.dated()?"Nowe filmy":"Filmy",newMovies.items(),"Wszystkie filmy"));
+        if(newSeries!=null && !newSeries.items().isEmpty()) tabs.add(new TvShowcase.Tab("series",newSeries.dated()?"Nowe seriale":"Seriale",newSeries.items(),"Wszystkie seriale"));
+        if(!unfinished.isEmpty()) tabs.add(new TvShowcase.Tab("recent","Oglądaj dalej",unfinished,""));
+        if(!stations.isEmpty()) tabs.add(new TvShowcase.Tab("live","Na żywo",stations,"Wszystkie kanały"));
+        boolean welcome=accountRead && homeReady && account==null && tabs.isEmpty();
+        showcase.submit(tabs,stations,watched,welcome?"Dodaj swoje źródło":homeReady?"Biblioteka jest pusta":"Wczytywanie biblioteki…",welcome?"Naciśnij OK i zeskanuj kod telefonem. Adres listy lub dane konta wpiszesz wygodnie na telefonie.":homeReady?"Otwórz TV, Filmy lub Seriale w menu po lewej albo odśwież źródło w Opcjach.":"",welcome);
+        if(homeRecovery!=null) for(TvShowcase.Tab tab:tabs) if(tab.key().equals(homeRecovery.shelfKey())) { showcase.restore(tab.key(),homeRecovery.shelfIndex()); homeRecovery=null; break; }
     }
+    private boolean accountRead;
     /** The glow follows the selected title; before anything is selected it takes the first one in the library. */
     private void showBackdrop() {
         if(backdrop==null) return; String art="";
-        if(home) { for(TvShelfCatalog.Shelf shelf:homePreview) if(!shelf.channels().isEmpty()) { art=shelf.channels().get(0).logo(); break; } }
+        if(home) { if(newMovies!=null && !newMovies.items().isEmpty()) art=newMovies.items().get(0).logo(); }
         else if(!section.equals("tv") && !shown.isEmpty()) art=shown.get(0).logo();
         glow(art,0);
     }
@@ -241,27 +281,40 @@ public final class TvActivity extends Activity {
     private String glowArt="";
     /** Waits until the selection rests, so moving quickly along a row does not repaint the whole screen. */
     private void glow(String art,int delay) { glowArt=art; ui.removeCallbacks(glowing); if(delay==0) glowing.run(); else ui.postDelayed(glowing,delay); }
-    /** Known only after the saved account was read, so the first-run hint never flashes for people with a library. */
-    private boolean noSource;
     private void describeCard(Channel channel,String row) {
         if(channel!=null) describe(channel);
-        if(channel!=null && !channel.kind().equals("shortcut")) glow(channel.logo(),260); else if(channel!=null) showBackdrop();
+        if(channel!=null) glow(channel.logo(),260);
         if(hero==null) return;
-        if(channel==null) hero.show("Pokaż wszystkie",row.startsWith("home-")?"":row);
-        else if(channel.kind().equals("shortcut") && noSource && account==null) hero.welcome();
-        else if(channel.kind().equals("shortcut")) hero.show("Wybierz coś na dziś",(channel.group().isEmpty()?"":channel.group()+"  ·  ")+TvShelfView.shortcutLine(channel.url()));
-        else { String part=onlyFavorites && channel.kind().equals("series")?savedSeries(channel).describe(favorites):""; hero.show(channel.name(),(channel.kind().equals("series")?"Serial":"Film")+(channel.group().isEmpty()?"":" · "+channel.group())+(part.isEmpty()?"":" · ★ "+part)); }
+        if(channel==null) hero.show("Pokaż wszystkie",row);
+        else { String part=onlyFavorites && channel.kind().equals("series")?savedSeries(channel).describe(favorites):""; hero.show(NewestTitles.bare(channel.name())[1],(channel.kind().equals("series")?"Serial":"Film")+(channel.group().isEmpty()?"":" · "+bouquetLabel(channel.group())[1])+(part.isEmpty()?"":" · ★ "+part)); }
     }
-    private void loadHomePreviews() {
+    private static final int NEWEST=18,STATIONS=12;
+    /** Every part is shown as soon as it is known; nothing here asks the provider. */
+    private void loadHome() {
         final int request=++homeRequest;
-        worker.execute(() -> {
-            List<TvShelfCatalog.Shelf> preview=new ArrayList<>();
-            try { LibraryStore store=new LibraryStore(this); List<Channel> movies=store.previewSection("movie",18),series=TvCatalog.series(store.previewSection("series",240)).items();
-                if(!movies.isEmpty()) preview.add(new TvShelfCatalog.Shelf("home-movies","Filmy z Twojej biblioteki",movies,movies.size()));
-                if(!series.isEmpty()) preview.add(new TvShelfCatalog.Shelf("home-series","Twoje seriale",series,series.size()));
-            } catch(Exception ignored) { }
-            runOnUiThread(() -> { if(isDestroyed() || request!=homeRequest) return; homePreview=preview; if(home) { showHomeRows(false); showBackdrop(); } });
+        homeWorker.execute(() -> {
+            if(request!=homeRequest) return; LibraryStore store=new LibraryStore(this); List<LibraryStore.Watched> seen=store.watched(); Map<String,LibraryStore.Watched> index=new HashMap<>(); for(LibraryStore.Watched item:seen) index.put(item.channel().url(),item);
+            List<Channel> live=new ArrayList<>(),started=new ArrayList<>(); Set<String> stars=new HashSet<>();
+            try { live=pickStations(store,seen,stars); } catch(Exception empty) { /* No library yet. */ }
+            started=pickUnfinished(seen); final List<Channel> channels=live,rest=started;
+            homePart(request,() -> { stations=channels; unfinished=rest; watched=index; },false);
+            NewestTitles.Result films=null,shows=null; try { films=store.newest("movie",NEWEST); } catch(Exception empty) { /* The tab is left out. */ } final NewestTitles.Result movies=films; homePart(request,() -> { if(movies!=null) newMovies=movies; },false);
+            try { shows=store.newest("series",NEWEST); shows=new NewestTitles.Result(TvCatalog.series(shows.items()).items(),shows.dated()); } catch(Exception empty) { /* The tab is left out. */ } final NewestTitles.Result series=shows; homePart(request,() -> { if(series!=null) newSeries=series; },true);
         });
+    }
+    private void homePart(int request,Runnable part,boolean last) { runOnUiThread(() -> { if(isDestroyed() || request!=homeRequest) return; part.run(); if(last) homeReady=true; if(home) { fillHome(); if(showcase!=null && !showcase.moved()) showBackdrop(); } }); }
+    /** Channels watched last, then the favourites, then the first ones of the list. */
+    private List<Channel> pickStations(LibraryStore store,List<LibraryStore.Watched> seen,Set<String> stars) throws Exception {
+        List<Channel> result=new ArrayList<>(),known=catalogs.get("tv"); Set<String> names=new HashSet<>(); stars.addAll(store.loadFavorites()); if(known==null) known=store.previewSection("tv",400);
+        List<Channel> order=new ArrayList<>(); for(LibraryStore.Watched item:seen) if(item.channel().kind().equals("tv")) order.add(item.channel()); for(Channel channel:known) if(stars.contains(channel.url())) order.add(channel); order.addAll(known.subList(0,Math.min(400,known.size())));
+        for(Channel channel:order) { if(result.size()==STATIONS) break; if(channel.kind().equals("tv") && !channel.url().isEmpty() && !channel.separator() && !NewestTitles.adult(channel) && names.add(TvShowcase.station(channel).toLowerCase(Locale.ROOT))) result.add(channel); } return result;
+    }
+    /** Films and episodes that were started and not finished, newest first; films watched before this list existed are found by their progress. */
+    private List<Channel> pickUnfinished(List<LibraryStore.Watched> seen) {
+        List<Channel> result=new ArrayList<>(); Set<String> urls=new HashSet<>();
+        for(LibraryStore.Watched item:seen) { Channel channel=item.channel(); if(channel.kind().equals("tv")) continue; WatchProgress.Entry entry=WatchProgress.read(this,channel.url()); if(!entry.completed() && entry.position()>=60000 && !(entry.duration()>0 && entry.position()>entry.duration()-120000) && urls.add(channel.url())) result.add(channel); }
+        List<Channel> films=catalogs.get("movie"); if(films!=null) { Map<String,Long> older=WatchProgress.inProgress(this,films); if(!older.isEmpty()) { Map<String,Channel> found=new HashMap<>(); for(Channel film:films) if(older.containsKey(film.url())) found.put(film.url(),film); for(String url:older.keySet()) if(urls.add(url)) result.add(found.get(url)); } }
+        return result.size()>12?new ArrayList<>(result.subList(0,12)):result;
     }
     private void homeOptions() {
         new Ui.Dialog(this).setTitle("Opcje").setItems(new String[]{"Konto","Źródło","Odśwież źródło","Ustawienia","O aplikacji","Wyjście"},(d,i) -> {
@@ -287,16 +340,6 @@ public final class TvActivity extends Activity {
         TvBrowseState restore=pendingLocation; rebuildGroups(); restoreContent(restore);
         if(restore==null && shelves==null) { if(bouquets.getVisibility()==View.VISIBLE) bouquets.requestFocus(); else contentView().requestFocus(); }
     }
-    /** "+5 000 kanałów" style line for the home tiles, from the last time the section was loaded. */
-    private String countLine(String kind) {
-        int count=navigationStore().getInt("count-"+kind,-1); if(count<=0) return "";
-        return "+"+(kind.equals("tv")?Ui.counted(count,"kanał","kanały","kanałów"):kind.equals("movie")?Ui.counted(count,"film","filmy","filmów"):Ui.counted(count,"serial","seriale","seriali"));
-    }
-    private void rememberCount(String kind,TvCatalog.Catalog catalog) {
-        int count=catalog.items().size(); if(navigationStore().getInt("count-"+kind,-1)==count) return;
-        navigationStore().edit().putInt("count-"+kind,count).apply();
-        runOnUiThread(() -> { if(home && !isDestroyed()) showHomeRows(false); });
-    }
     private Object sectionLock(String kind) { return sectionLocks.computeIfAbsent(kind,key -> new Object()); }
     /** Prepares every saved section once per source in the background (decrypt + presentation), never downloading from the provider. */
     private void prefetchLibrary() {
@@ -314,7 +357,7 @@ public final class TvActivity extends Activity {
                         List<Channel> loaded=catalogs.get(kind); if(loaded==null) loaded=new LibraryStore(this).loadSection(kind,new HashSet<>());
                         if(loaded.isEmpty() || kind.equals("series") && target.type().equals("m3u") && M3uSeries.groups(loaded)<3) continue; // completed from the panel when opened
                         if(epoch!=sourceEpoch) return;
-                        catalogs.put(kind,loaded); TvCatalog.Catalog prepared=presentation(kind,loaded); preparedCatalogs.put(kind,prepared); rememberCount(kind,prepared);
+                        catalogs.put(kind,loaded); TvCatalog.Catalog prepared=presentation(kind,loaded); preparedCatalogs.put(kind,prepared); runOnUiThread(() -> { if(home && !isDestroyed()) loadHome(); });
                     }
                 } catch(Exception ignored) { /* The section is loaded normally when opened. */ }
             }
@@ -360,7 +403,7 @@ public final class TvActivity extends Activity {
                         return;
                     }
                 }
-                if(epoch==sourceEpoch) catalogs.put(kind,loaded); final TvCatalog.Catalog result=presentation(kind,loaded); if(epoch==sourceEpoch) { preparedCatalogs.put(kind,result); rememberCount(kind,result); }
+                if(epoch==sourceEpoch) catalogs.put(kind,loaded); final TvCatalog.Catalog result=presentation(kind,loaded); if(epoch==sourceEpoch) preparedCatalogs.put(kind,result);
                 runOnUiThread(() -> { if(isDestroyed() || request!=generation || epoch!=sourceEpoch) return; busy=false; applyCatalog(result); });
             } catch(Exception e) { runOnUiThread(() -> { if(!isDestroyed() && request==generation && epoch==sourceEpoch) { busy=false; status.setText("Nie udało się wczytać biblioteki."); error("Nie można pobrać katalogu. Sprawdź połączenie i ważność źródła."); } }); }
         } });
@@ -370,9 +413,8 @@ public final class TvActivity extends Activity {
         home=false; scrolling=false; body.removeAllViews(); showBackdrop();
         if(shelfLayout()) { showStreamingCatalog(); return; }
         clearCatalogViews(); addNavigation();
-        heading=catalogHeading(); body.addView(heading,new LinearLayout.LayoutParams(-1,dp(40)));
         LinearLayout split=new LinearLayout(this);
-        bouquets=new ListView(this); bouquets.setId(View.generateViewId()); bouquets.setDivider(null); bouquets.setSelector(Look.cursor(this,14,Ui.TV_SELECT)); bouquets.setDrawSelectorOnTop(false); bouquets.setItemsCanFocus(false); bouquets.setPadding(dp(6),dp(6),dp(6),dp(6)); bouquets.setClipToPadding(false); bouquets.setBackground(Look.panel(this,18)); bouquets.setVerticalScrollBarEnabled(false);
+        bouquets=new ListView(this); bouquets.setId(View.generateViewId()); bouquets.setDivider(null); bouquets.setSelector(Look.cursorOver(this,14)); bouquets.setDrawSelectorOnTop(true); bouquets.setDividerHeight(dp(2)); bouquets.setItemsCanFocus(false); bouquets.setPadding(dp(6),dp(6),dp(6),dp(6)); bouquets.setClipToPadding(false); bouquets.setBackground(Look.panel(this,18)); bouquets.setVerticalScrollBarEnabled(false);
         bouquets.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             public void onNothingSelected(AdapterView<?> parent) {}
             public void onItemSelected(AdapterView<?> parent,View view,int position,long id) { if(parent==bouquets && parent.hasFocus() && !busy && !rebinding) browseGroup(position); }
@@ -384,7 +426,7 @@ public final class TvActivity extends Activity {
             return true;
         });
         // Category grids keep the category list on the left too, so another category is one press away.
-        int sidebar=section.equals("tv") || !seriesTitle.isEmpty() || catalogGrid?(getResources().getDisplayMetrics().widthPixels/getResources().getDisplayMetrics().density>=1100?220:200):0;
+        int sidebar=section.equals("tv") || !seriesTitle.isEmpty() || catalogGrid?(getResources().getDisplayMetrics().widthPixels/getResources().getDisplayMetrics().density>=1100?240:214):0;
         if(sidebar==0) bouquets.setVisibility(View.GONE);
         LinearLayout.LayoutParams railSize=new LinearLayout.LayoutParams(dp(sidebar),-1); railSize.rightMargin=dp(sidebar==0?0:12); split.addView(bouquets,railSize);
         FrameLayout catalog=new FrameLayout(this);
@@ -410,8 +452,9 @@ public final class TvActivity extends Activity {
         AdapterView.OnItemLongClickListener menu=(parent,view,position,id) -> { options(shown.get(position)); return true; }; list.setOnItemLongClickListener(menu); posters.setOnItemLongClickListener(menu);
         bouquets.setNextFocusRightId(contentView().getId()); list.setNextFocusLeftId(bouquets.getId()); posters.setNextFocusLeftId(bouquets.getId());
         int tab=section.equals("tv")?1:section.equals("movie")?2:3;
-        bouquets.setNextFocusUpId(navigationTabs[tab].getId()); list.setNextFocusUpId(navigationTabs[tab].getId()); posters.setNextFocusUpId(navigationTabs[tab].getId());
-        for(Button button:navigationTabs) button.setNextFocusDownId(bouquets.getId());
+        // Left leads to the menu; there is nothing above or below the lists to lose the focus to.
+        bouquets.setNextFocusLeftId(navigationTabs[tab].getId()); if(sidebar==0) { list.setNextFocusLeftId(navigationTabs[tab].getId()); posters.setNextFocusLeftId(navigationTabs[tab].getId()); }
+        for(View column:new View[]{bouquets,list,posters}) { column.setNextFocusUpId(column.getId()); column.setNextFocusDownId(column.getId()); }
         split.addView(catalog,new LinearLayout.LayoutParams(0,-1,1));
         if(section.equals("tv")) {
             livePreview=new LivePreview(this,true,null,this::play,() -> { if(rows!=null) rows.notifyDataSetChanged(); },true);
@@ -424,14 +467,11 @@ public final class TvActivity extends Activity {
         if(section.equals("tv")) selectionInfo.setVisibility(View.GONE); // the live preview card already names the selected channel
         filter(); if(bouquets.getVisibility()==View.VISIBLE) bouquets.requestFocus(); else contentView().requestFocus();
     }
-    private TextView catalogHeading() {
-        TextView title=text(title(section),21,Ui.TEXT); title.setTypeface(null,Typeface.BOLD); title.setSingleLine(true); title.setEllipsize(android.text.TextUtils.TruncateAt.END); title.setGravity(Gravity.CENTER_VERTICAL); title.setPadding(dp(4),0,0,0); return title;
-    }
     private void showStreamingCatalog() {
         clearCatalogViews(); addNavigation();
         // Canal+ style: categories always visible on the left, Netflix style shelves on the right.
         LinearLayout split=new LinearLayout(this);
-        rail=new ListView(this); rail.setId(View.generateViewId()); rail.setDivider(null); rail.setSelector(Look.cursor(this,14,Ui.TV_SELECT)); rail.setDrawSelectorOnTop(false); rail.setItemsCanFocus(false); rail.setVerticalScrollBarEnabled(false);
+        rail=new ListView(this); rail.setId(View.generateViewId()); rail.setDivider(null); rail.setSelector(Look.cursorOver(this,14)); rail.setDrawSelectorOnTop(true); rail.setDividerHeight(dp(2)); rail.setItemsCanFocus(false); rail.setVerticalScrollBarEnabled(false);
         rail.setOnItemClickListener((parent,view,position,id) -> openRail(position));
         // Canal+ style: the category list is always shown on the left. It is focusable only after Left on the first card,
         // so initial focus and returning from a category grid always land on the remembered card.
@@ -442,22 +482,22 @@ public final class TvActivity extends Activity {
             if(event.getAction()==KeyEvent.ACTION_DOWN && event.getRepeatCount()==0 && shelves!=null) shelves.focusCurrent();
             return true;
         });
-        heading=catalogHeading(); LinearLayout side=column(); side.addView(heading,new LinearLayout.LayoutParams(-1,dp(40))); side.addView(rail,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout side=column(); side.addView(rail,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout.LayoutParams sideSize=new LinearLayout.LayoutParams(dp(getResources().getDisplayMetrics().widthPixels/getResources().getDisplayMetrics().density>=1100?230:196),-1); sideSize.rightMargin=dp(14); split.addView(side,sideSize);
         boolean compact=getResources().getDisplayMetrics().heightPixels/getResources().getDisplayMetrics().density<650; LinearLayout stage=column(); hero=new HeroBanner(this,compact); stage.addView(hero,new LinearLayout.LayoutParams(-1,dp(compact?96:132)));
         FrameLayout content=new FrameLayout(this); shelves=createShelves(); content.addView(shelves,new FrameLayout.LayoutParams(-1,-1));
         emptyState=text("Brak pozycji. Wybierz kategorię lub odśwież źródło.",19,Ui.MUTED); emptyState.setGravity(Gravity.CENTER); content.addView(emptyState,new FrameLayout.LayoutParams(-1,-1));
         stage.addView(content,new LinearLayout.LayoutParams(-1,0,1)); split.addView(stage,new LinearLayout.LayoutParams(0,-1,1)); body.addView(split,new LinearLayout.LayoutParams(-1,0,1)); bindRail(); filter();
-        for(Button button:navigationTabs) button.setOnKeyListener((v,code,event) -> { if(code==KeyEvent.KEYCODE_DPAD_DOWN) { if(event.getAction()==KeyEvent.ACTION_DOWN) shelves.focusCurrent(); return true; } return false; });
+rail.setNextFocusUpId(rail.getId()); rail.setNextFocusDownId(rail.getId());
     }
     /** Left category list for films and series: all, my list, then the provider's categories. */
     private void bindRail() {
         if(rail==null) return;
-        List<String> labels=new ArrayList<>(); labels.add("Wszystkie"); labels.add("★ Moja lista"); labels.addAll(groups);
+        List<String> labels=new ArrayList<>(); labels.add("Wszystkie"); labels.add("★ Moja lista"); for(String name:groups) labels.add(bouquetLabel(name)[1]);
         rail.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_list_item_1,labels) {
             @Override public View getView(int p,View reused,ViewGroup parent) {
                 TextView row=(TextView)super.getView(p,reused,parent); boolean active=p==0?!onlyFavorites:p==1 && onlyFavorites;
-                row.setLayoutParams(new AbsListView.LayoutParams(-1,-2)); row.setTextSize(15); row.setTextColor(active?Ui.TV_GOLD:Ui.TEXT); row.setTypeface(null,active?Typeface.BOLD:Typeface.NORMAL);
+                row.setLayoutParams(new AbsListView.LayoutParams(-1,-2)); row.setTextSize(15); if(p>1) row.setContentDescription(groups.get(p-2)); else row.setContentDescription(null); row.setTextColor(active?Ui.TV_GOLD:Ui.SOFT); row.setTypeface(null,active?Typeface.BOLD:Typeface.NORMAL);
                 row.setMinHeight(dp(44)); row.setMaxLines(2); row.setEllipsize(android.text.TextUtils.TruncateAt.END); row.setPadding(dp(16),dp(6),dp(10),dp(6)); row.setBackground(active?Ui.shape(TvActivity.this,0x24FFFFFF,14,0):null); return row;
             }
         });
@@ -514,7 +554,6 @@ public final class TvActivity extends Activity {
         }).setPositiveButton("Odśwież źródło",(d,w) -> refresh()).setNegativeButton("Zamknij",null).show();
     }
     private void openShelfGrid(TvShelfCatalog.Shelf row) {
-        if(home) { open(row.key().equals("home-series")?"series":"movie"); return; }
         parentLocation=location(); group=row.key(); query=""; catalogGrid=true; pendingLocation=null; showCatalog(); rebuildGroups(); contentView().requestFocus(); contentView().setSelection(0);
     }
     private void describe(Channel channel) {
@@ -530,27 +569,27 @@ public final class TvActivity extends Activity {
             row=new ChannelRow(); row.view=new LinearLayout(this); row.view.setGravity(Gravity.CENTER_VERTICAL); row.view.setPadding(dp(10),dp(7),dp(14),dp(7)); row.view.setMinimumHeight(dp(60));
             row.number=text("",13,Ui.MUTED); row.number.setGravity(Gravity.CENTER); row.view.addView(row.number,new LinearLayout.LayoutParams(dp(30),-2));
             FrameLayout logoBox=new FrameLayout(this); logoBox.setBackground(Ui.shape(this,Look.WELL,10,0)); logoBox.setPadding(dp(5),dp(4),dp(5),dp(4));
-            row.initials=text("",15,Ui.MUTED); row.initials.setGravity(Gravity.CENTER); row.initials.setTypeface(null,Typeface.BOLD); logoBox.addView(row.initials,new FrameLayout.LayoutParams(-1,-1)); row.logo=new ImageView(this); row.logo.setScaleType(ImageView.ScaleType.FIT_CENTER); logoBox.addView(row.logo,new FrameLayout.LayoutParams(-1,-1)); row.view.addView(logoBox,new LinearLayout.LayoutParams(dp(62),dp(46)));
+            row.initials=text("",10,Ui.SOFT); row.initials.setGravity(Gravity.CENTER); row.initials.setMaxLines(2); row.initials.setEllipsize(android.text.TextUtils.TruncateAt.END); row.initials.setTypeface(null,Typeface.BOLD); logoBox.addView(row.initials,new FrameLayout.LayoutParams(-1,-1)); row.logo=new ImageView(this); row.logo.setScaleType(ImageView.ScaleType.FIT_CENTER); logoBox.addView(row.logo,new FrameLayout.LayoutParams(-1,-1)); row.view.addView(logoBox,new LinearLayout.LayoutParams(dp(62),dp(46)));
             LinearLayout copy=column(); copy.setPadding(dp(12),0,dp(8),0);
             LinearLayout head=new LinearLayout(this); head.setGravity(Gravity.CENTER_VERTICAL);
-            row.name=text("",17,Ui.TEXT); row.name.setTypeface(null,Typeface.BOLD); row.name.setSingleLine(true); row.name.setEllipsize(android.text.TextUtils.TruncateAt.END); head.addView(row.name,new LinearLayout.LayoutParams(0,-2,1));
+            row.name=text("",17,Ui.TEXT); row.name.setTypeface(null,Typeface.BOLD); row.name.setSingleLine(true); row.name.setEllipsize(android.text.TextUtils.TruncateAt.END); head.addView(row.name,new LinearLayout.LayoutParams(0,-2,1)); // the mark keeps its place at the end of the line
             row.badges=text("",10,0xFFD5DEE1); row.badges.setSingleLine(true); row.badges.setTypeface(null,Typeface.BOLD); row.badges.setLetterSpacing(.06f); row.badges.setPadding(dp(7),dp(2),dp(7),dp(2)); row.badges.setBackground(Ui.shape(this,0x24FFFFFF,8,0));
             copy.addView(head,new LinearLayout.LayoutParams(-1,-2));
             LinearLayout line=new LinearLayout(this); line.setGravity(Gravity.CENTER_VERTICAL); line.setPadding(0,dp(3),0,0);
             row.epg=text("",14,Ui.MUTED); row.epg.setSingleLine(true); row.epg.setEllipsize(android.text.TextUtils.TruncateAt.END); line.addView(row.epg,new LinearLayout.LayoutParams(0,-2,1));
             row.progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal); row.progress.setMax(1000); row.progress.setProgressTintList(ColorStateList.valueOf(Ui.TV_GOLD)); row.progress.setProgressBackgroundTintList(ColorStateList.valueOf(Ui.TV_LINE));
-            LinearLayout.LayoutParams chip=new LinearLayout.LayoutParams(-2,-2); chip.leftMargin=dp(8); line.addView(row.badges,chip);
+            LinearLayout.LayoutParams chip=new LinearLayout.LayoutParams(-2,-2); chip.leftMargin=dp(8); head.addView(row.badges,chip);
             copy.addView(line,new LinearLayout.LayoutParams(-1,-2)); LinearLayout.LayoutParams bar=new LinearLayout.LayoutParams(-1,dp(3)); bar.topMargin=dp(5); copy.addView(row.progress,bar); row.view.addView(copy,new LinearLayout.LayoutParams(0,-2,1));
             row.star=text("",20,Ui.TV_GOLD); row.view.addView(row.star); row.view.setTag(row);
         }
-        row.channel=channel; row.requested=false; row.name.setText(channel.name()); row.star.setText(isFavorite(channel)?"★":"");
+        row.channel=channel; row.requested=false; row.name.setText(channel.kind().equals("tv")?TvShowcase.station(channel):channel.name()); row.view.setContentDescription(channel.name()); row.star.setText(isFavorite(channel)?"★":"");
         row.number.setText(channel.kind().equals("tv") && position>=0?String.valueOf(position+1):""); row.number.setVisibility(channel.kind().equals("tv")?View.VISIBLE:View.GONE);
         boolean playing=livePreview!=null && channel.url().equals(livePreview.selectedUrl());
         // Transparent rows let the teal list cursor show through; the channel in the preview gets a faint tint and amber name.
         if(row.tinted==null || row.tinted!=playing) { row.tinted=playing; row.view.setBackground(rowBackground(playing)); } row.name.setTextColor(playing?Ui.TV_GOLD:Ui.TEXT);
         String badge=badges(channel); row.badges.setText(badge); row.badges.setVisibility(badge.isEmpty()?View.GONE:View.VISIBLE);
         if(channel.kind().equals("tv")) showGuide(row,GuideRepository.get(this).peek(channel,false)); else { row.epg.setText(channel.group()); row.epg.setVisibility(View.VISIBLE); }
-        boolean noLogo=channel.logo().isEmpty(); row.initials.setText(noLogo?initials(channel.name()):""); row.initials.setVisibility(noLogo?View.VISIBLE:View.GONE); // no empty grey box for channels without a logo
+        boolean noLogo=channel.logo().isEmpty(); row.initials.setText(noLogo?channel.kind().equals("tv")?TvShowcase.station(channel):initials(channel.name()):""); row.initials.setVisibility(noLogo?View.VISIBLE:View.GONE); // no empty grey box for channels without a logo
         ImageLoader.get(this).load(channel.logo(),row.logo,dp(52),dp(38)); scheduleGuides(); return row.view;
     }
     private void showGuide(ChannelRow row,GuideRepository.Data data) {
@@ -565,12 +604,12 @@ public final class TvActivity extends Activity {
         if(row.progress!=null) { row.progress.setVisibility(playing==null?View.INVISIBLE:View.VISIBLE); if(playing!=null) row.progress.setProgress((int)Math.max(0,Math.min(1000,(now-playing.start())*1000/Math.max(1,playing.end()-playing.start())))); }
     }
     private android.graphics.drawable.Drawable rowBackground(boolean playing) { return playing?Look.glass(this,14):Look.panel(this,14); }
-    /** Quality and service badges shown beside the channel name, e.g. "FHD · EPG". */
-    private static String badges(Channel channel) {
-        String name=channel.name().toUpperCase(Locale.ROOT); List<String> parts=new ArrayList<>();
+    /** Country and quality beside the channel name; the arrow means that programmes can be played from the archive. */
+    private String badges(Channel channel) {
+        String name=channel.name().toUpperCase(Locale.ROOT); List<String> parts=new ArrayList<>(); String country=NewestTitles.bare(channel.name())[0]; if(!country.isEmpty() && group.isEmpty()) parts.add(country);
         if(IS_4K.matcher(name).find()) parts.add("4K"); else if(IS_FHD.matcher(name).find()) parts.add("FHD"); else if(IS_HD.matcher(name).find()) parts.add("HD");
-        if(!channel.epgId().isEmpty()) parts.add("EPG"); if(channel.archiveDays()>0) parts.add("ARCH");
-        return String.join(" · ",parts);
+        if(channel.archiveDays()>0) parts.add("↶");
+        return String.join("  ",parts);
     }
     private View poster(Channel channel,View reused) {
         Poster card=reused!=null && reused.getTag() instanceof Poster?(Poster)reused.getTag():null;
@@ -588,7 +627,7 @@ public final class TvActivity extends Activity {
             card.name=text("",14,0xFFC3CDD1); card.name.setGravity(Gravity.CENTER_HORIZONTAL); card.name.setSingleLine(true); card.name.setEllipsize(android.text.TextUtils.TruncateAt.END); card.name.setPadding(dp(4),dp(6),dp(4),0); card.view.addView(card.name,new LinearLayout.LayoutParams(-1,-2)); card.view.setTag(card);
         }
         if(card.artwork.getLayoutParams().height!=height) card.artwork.setLayoutParams(new LinearLayout.LayoutParams(-1,height));
-        ImageLoader.get(this).load(channel.logo(),card.image,width,height); card.placeholder.setText(channel.name()); card.badge.setVisibility(isFavorite(channel)?View.VISIBLE:View.GONE); card.name.setText(channel.name()); card.view.setContentDescription(channel.name()); return card.view;
+        ImageLoader.get(this).load(channel.logo(),card.image,width,height); card.placeholder.setText(NewestTitles.bare(channel.name())[1]); card.badge.setVisibility(isFavorite(channel)?View.VISIBLE:View.GONE); card.name.setText(NewestTitles.bare(channel.name())[1]); card.view.setContentDescription(channel.name()); return card.view;
     }
     private void rebuildGroups() {
         String sortMode=getPreferences(MODE_PRIVATE).getString("sort-"+section,"provider");
@@ -609,8 +648,8 @@ public final class TvActivity extends Activity {
                     count=text("",12,Ui.MUTED); copy.addView(count); row.addView(copy,new LinearLayout.LayoutParams(0,-2,1));
                 } else { badge=(TextView)row.getChildAt(0); LinearLayout copy=(LinearLayout)row.getChildAt(1); name=(TextView)copy.getChildAt(0); count=(TextView)copy.getChildAt(1); }
                 String label=getItem(p); boolean active=p==0?group.isEmpty():group.equals(groups.get(p-1));
-                String[] parts=bouquetLabel(label); badge.setText(parts[0].isEmpty()?initials(label):parts[0]); badge.setTextColor(active?Ui.ON_ACCENT:Ui.TEXT); row.setBackground(active?Ui.shape(TvActivity.this,0x24FFFFFF,14,0):null); badge.setBackground(Ui.shape(TvActivity.this,active?Ui.TV_GOLD:0x1FFFFFFF,16,0));
-                name.setText(parts[1]); name.setContentDescription(label); name.setTextColor(active?Ui.TEXT:0xB3FFFFFF); name.setTypeface(null,active?Typeface.BOLD:Typeface.NORMAL);
+                String[] parts=bouquetLabel(label); badge.setText(p==0?section.equals("tv")?"TV":"•":parts[0].isEmpty()?initials(label):parts[0]); badge.setTextColor(active?Ui.ON_ACCENT:Ui.TEXT); row.setBackground(active?Ui.shape(TvActivity.this,0x24FFFFFF,14,0):null); badge.setBackground(Ui.shape(TvActivity.this,active?Ui.TV_GOLD:0x1FFFFFFF,16,0));
+                name.setText(parts[1]); name.setContentDescription(label); name.setTextColor(active?Ui.TV_GOLD:Ui.SOFT); name.setTypeface(null,active?Typeface.BOLD:Typeface.NORMAL);
                 Integer size=p==0?Integer.valueOf(total):counts.get(groups.get(p-1)); count.setText(size==null?"":(section.equals("tv")?Ui.counted(size,"kanał","kanały","kanałów"):Ui.counted(size,"pozycja","pozycje","pozycji"))); count.setVisibility(active && size!=null?View.VISIBLE:View.GONE);
                 return row;
             }
@@ -631,17 +670,17 @@ public final class TvActivity extends Activity {
             if(emptyState!=null) emptyState.setVisibility(catalogReady && shown.isEmpty()?View.VISIBLE:View.GONE);
             Channel first=shelves.selected()!=null?shelves.selected():data.isEmpty() || data.get(0).channels().isEmpty()?null:data.get(0).channels().get(0);
             if(first!=null) describeCard(first,""); else if(hero!=null) hero.show(title(section),"");
-            heading.setText(title(section)+(onlyFavorites?" · Moja lista":"")+(group.isEmpty()?"":" · "+group));
+            heading.setText(title(section)+(onlyFavorites?" · Moja lista":"")+(group.isEmpty()?"":" · "+bouquetLabel(group)[1]));
             status.setText(busy?"Wczytywanie biblioteki…":Ui.counted(shown.size(),"pozycja","pozycje","pozycji")+"  ·  ← kategorie  ·  ↑↓ rzędy  ·  OK szczegóły  ·  Menu opcje"); return;
         }
         if(list==null) return;
         if(rows!=null) rows.notifyDataSetChanged(); if(covers!=null) covers.notifyDataSetChanged();
         boolean television=listMode(); list.setVisibility(television?View.VISIBLE:View.GONE); posters.setVisibility(television?View.GONE:View.VISIBLE);
         if(livePreview!=null) { livePreview.show(shown,true,group+"|"+query+"|"+onlyFavorites); if(foreground) livePreview.resume(); }
-        heading.setText(!seriesTitle.isEmpty()?seriesTitle:title(section)+(onlyFavorites?" · Ulubione":"")+(group.isEmpty()?"":" · "+group));
+        heading.setText(!seriesTitle.isEmpty()?seriesTitle:title(section)+(onlyFavorites?" · Ulubione":"")+(group.isEmpty()?"":" · "+bouquetLabel(group)[1]));
         if(bouquets.getVisibility()==View.VISIBLE) bouquets.setNextFocusRightId(contentView().getId());
         if(selectionInfo!=null) { if(shown.isEmpty()) selectionInfo.setText(""); else describe(shown.get(Math.max(0,Math.min(shown.size()-1,contentView().getSelectedItemPosition())))); }
-        status.setText(busy?"Wczytywanie biblioteki…":shown.isEmpty()?"Brak pozycji. Zmień kategorię lub dodaj źródło.":(livePreview!=null?Ui.counted(shown.size(),"kanał","kanały","kanałów")+" · OK podgląd / pełny ekran · Menu opcje":Ui.counted(shown.size(),"pozycja","pozycje","pozycji")+" · ↑↓ wybór · OK otwórz · Menu opcje · Wstecz nawigacja"));
+        status.setText(busy?"Wczytywanie biblioteki…":shown.isEmpty()?"Brak pozycji. Zmień kategorię lub dodaj źródło.":(livePreview!=null?Ui.counted(shown.size(),"kanał","kanały","kanałów")+" · OK podgląd / pełny ekran · Menu opcje":Ui.counted(shown.size(),"pozycja","pozycje","pozycji")+" · ↑↓ wybór · OK otwórz · Menu opcje · Wstecz menu"));
     }
     private Channel selected() { if(home || shown.isEmpty()) return null; if(shelves!=null) return shelves.selected(); if(list==null || posters==null) return null; int index=contentView().getSelectedItemPosition(); return index>=0 && index<shown.size()?shown.get(index):null; }
     private void options(Channel channel) {
@@ -681,10 +720,12 @@ public final class TvActivity extends Activity {
         generation++; busy=false; items=TvCatalog.seasons(seriesFolders.get(folder.url())); seriesTitle=folder.name(); group=""; query=""; onlyFavorites=false; pendingLocation=null; showCatalog(); rebuildGroups(); contentView().requestFocus(); contentView().setSelection(0);
     }
     private void closeLocalSeries() { TvBrowseState parent=parentLocation; if(parent!=null) restoreLocation(parent); else { seriesTitle=""; seriesFolderUrl=""; parentLocation=null; items=seriesRootItems==null?new ArrayList<>():seriesRootItems; group=""; showCatalog(); rebuildGroups(); } }
+    private Intent playerIntent(Channel channel) { return new Intent(this,PlayerActivity.class).putExtra("television",true).putExtra("url",channel.url()).putExtra("name",channel.name()).putExtra("kind",channel.kind()).putExtra("group",channel.group()).putExtra("logo",channel.logo()).putExtra("guide",channel.guideUrl()).putExtra("epgId",channel.epgId()).putExtra("days",channel.archiveDays()).putExtra("timezone",channel.timezone()); }
     private void play(Channel channel) {
-        rememberLocation(); Intent intent=new Intent(this,PlayerActivity.class).putExtra("television",true).putExtra("url",channel.url()).putExtra("name",channel.name()).putExtra("kind",channel.kind()).putExtra("group",channel.group()).putExtra("logo",channel.logo()).putExtra("guide",channel.guideUrl()).putExtra("epgId",channel.epgId()).putExtra("days",channel.archiveDays()).putExtra("timezone",channel.timezone());
-        if(channel.kind().equals("episode") && !seriesTitle.isEmpty() && seriesFolders.containsKey(seriesFolderUrl)) intent.putExtra("episodes_session",EpisodeQueue.remember(seriesFolders.get(seriesFolderUrl))).putExtra("episodes_series",seriesFolderUrl);
+        rememberLocation(); Intent intent=playerIntent(channel);
+        if(channel.kind().equals("episode") && !seriesTitle.isEmpty() && seriesFolders.containsKey(seriesFolderUrl)) intent.putExtra("episodes_session",EpisodeQueue.remember(seriesFolders.get(seriesFolderUrl))).putExtra("episodes_series",seriesFolderUrl).putExtra("series_title",seriesTitle).putExtra("series_art",channel.logo());
         if(channel.kind().equals("tv")) {
+            if(home) { startActivity(intent.putExtra("navigation_scope",false)); return; }
             intent.putExtra("navigation_session",LiveChannelQueue.remember(shown,channel.url())).putExtra("navigation_scope",true).putExtra("navigation_group",group).putExtra("navigation_query",query).putExtra("navigation_favorites",onlyFavorites);
             if(livePreview!=null && channel.url().equals(livePreview.selectedUrl())) { fullscreenToken=livePreview.handoff(); intent.putExtra("playback_handoff",fullscreenToken).putExtra("return_preview",true); startActivityForResult(intent,LIVE_FULLSCREEN); return; }
         }
@@ -757,12 +798,13 @@ public final class TvActivity extends Activity {
                 LibraryStore store=new LibraryStore(this);
                 if(sameSource && next.type().equals("xtream") && new java.io.File(getFilesDir(),"catalog.current").isFile()) store.updateSection("tv",imported);
                 else store.save(imported,savedFavorites);
+                if(!sameSource) store.forgetWatched();
                 new TvAccountStore(this).save(next);
                 android.content.SharedPreferences.Editor flags=getPreferences(MODE_PRIVATE).edit().putBoolean("loaded-tv",true);
                 if(!sameSource || !next.type().equals("xtream")) flags.putBoolean("loaded-movie",!next.type().equals("xtream")).putBoolean("loaded-series",!next.type().equals("xtream")); flags.apply();
                 runOnUiThread(() -> {
                     if(isDestroyed() || epoch!=sourceEpoch) return;
-                    TvBrowseState current=location(); account=next; quietRetries=0; catalogs.clear(); preparedCatalogs.clear(); prefetched=false; panelSeriesChecked=false; homePreview=Collections.emptyList(); homeRequest++; busy=false; refreshing=false;
+                    TvBrowseState current=location(); account=next; quietRetries=0; catalogs.clear(); preparedCatalogs.clear(); prefetched=false; panelSeriesChecked=false; newMovies=null; newSeries=null; stations=Collections.emptyList(); homeReady=false; if(!sameSource) { unfinished=Collections.emptyList(); watched=Collections.emptyMap(); } homeRequest++; busy=false; refreshing=false;
                     if(sameSource && !current.home()) restoreLocation(current);
                     else if(sameSource) showHome();
                     else { navigationStore().edit().remove("location").remove("last-browse").remove("section-tv").remove("section-movie").remove("section-series").apply(); section="tv"; group=""; query=""; seriesTitle=""; seriesFolderUrl=""; parentLocation=null; pendingLocation=null; catalogGrid=false; home=false; openInitialTv(); }
@@ -806,14 +848,17 @@ public final class TvActivity extends Activity {
     }
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         int code=event.getKeyCode();
+        if(menu!=null && menu.hasFocus() && code==KeyEvent.KEYCODE_DPAD_RIGHT) { if(event.getAction()==KeyEvent.ACTION_DOWN && event.getRepeatCount()==0) focusContent(); return true; }
+        if(home && showcase!=null && showcase.hasFocus() && code==KeyEvent.KEYCODE_DPAD_LEFT && showcase.atStart()) { if(event.getAction()==KeyEvent.ACTION_DOWN && event.getRepeatCount()==0) focusNavigation(); return true; }
+        if(rail!=null && rail.hasFocus() && code==KeyEvent.KEYCODE_DPAD_LEFT) { if(event.getAction()==KeyEvent.ACTION_DOWN && event.getRepeatCount()==0) focusNavigation(); return true; }
         // The category list is reached only on purpose: Left on the first card of a shelf. It never takes initial focus,
         // so returning from a category grid restores the previously selected card.
         if(code==KeyEvent.KEYCODE_DPAD_LEFT && rail!=null && shelves!=null && shelves.hasFocus() && shelves.index()==0) {
             if(event.getAction()==KeyEvent.ACTION_DOWN) { rail.setFocusable(true); rail.requestFocus(); }
             return true;
         }
-        if((!home || shelves!=null) && (code==KeyEvent.KEYCODE_MEDIA_PLAY || code==KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)) {
-            if(event.getAction()==KeyEvent.ACTION_UP && !event.isCanceled()) { Channel selected=home?shelves.selected():selected(); if(selected!=null) openCard(selected); }
+        if((!home || showcase!=null) && (code==KeyEvent.KEYCODE_MEDIA_PLAY || code==KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)) {
+            if(event.getAction()==KeyEvent.ACTION_UP && !event.isCanceled()) { Channel selected=home?showcase.selected():selected(); if(selected!=null) openCard(selected); }
             return true;
         }
         return super.dispatchKeyEvent(event);
@@ -830,19 +875,18 @@ public final class TvActivity extends Activity {
         if(livePreview!=null && livePreview.panel.hasFocus()) { list.requestFocus(); return; }
         if(!home && list!=null && contentView().hasFocus() && bouquets.getVisibility()==View.VISIBLE) { bouquets.setSelection(group.isEmpty()?0:Math.max(0,groups.indexOf(group)+1)); bouquets.requestFocus(); return; }
         if(!home) {
-            rememberLocation();
-            new Ui.Dialog(this).setTitle("Nawigacja").setItems(new String[]{"Wróć do przeglądania","Główna","TV","Filmy","Seriale"},(d,index) -> { if(index==1) showHome(); else if(index>=2) open(new String[]{"tv","movie","series"}[index-2]); }).setNegativeButton("Zamknij",null).show(); return;
+            rememberLocation(); if(menu!=null && !menu.hasFocus()) { focusNavigation(); return; } showHome(); return;
         }
-        new Ui.Dialog(this).setTitle("Zamknąć TV Player?").setPositiveButton("Wyjście",(d,w) -> finish()).setNegativeButton("Zostań",null).show();
+        new Ui.Dialog(this).setTitle("Zamknąć OKTV Player?").setPositiveButton("Wyjście",(d,w) -> finish()).setNegativeButton("Zostań",null).show();
     }
     @Override protected void onResume() {
         super.onResume(); foreground=true; GuideRepository.get(this).addListener(guideFeedReady); scheduleGuides(); ui.postDelayed(this::prefetchLibrary,2500); // resumes background preparation paused for playback
         ImageLoader.get(this).resume(page);
         if(livePreview!=null) livePreview.resume();
-        if(!home && !busy && pausedLocation!=null) { pendingLocation=pausedLocation; if(shelves!=null) filter(); else restoreContent(pendingLocation); } pausedLocation=null;
+        if(home && showcase!=null) loadHome(); if(!home && !busy && pausedLocation!=null) { pendingLocation=pausedLocation; if(shelves!=null) filter(); else restoreContent(pendingLocation); } pausedLocation=null;
         worker.execute(() -> { try { Set<String> saved=new LibraryStore(this).loadFavorites(); runOnUiThread(() -> { if(!isDestroyed() && !favorites.equals(saved)) { favorites.clear(); favorites.addAll(saved); if(!home) filter(); } }); } catch(Exception ignored) {} });
     }
     @Override protected void onPause() { pausedLocation=location(); rememberLocation(); foreground=false; GuideRepository.get(this).removeListener(guideFeedReady); ui.removeCallbacks(guideRows); if(livePreview!=null) livePreview.pause(); ImageLoader.get(this).pause(page); if(phoneSetup!=null) phoneSetup.close(); super.onPause(); }
-    @Override protected void onDestroy() { generation++; homeRequest++; sourceEpoch++; ui.removeCallbacksAndMessages(null); if(livePreview!=null) livePreview.destroy(); source.cancel(); worker.shutdown(); prefetcher.shutdown(); sourceWorker.shutdownNow(); super.onDestroy(); }
+    @Override protected void onDestroy() { generation++; homeRequest++; sourceEpoch++; ui.removeCallbacksAndMessages(null); if(livePreview!=null) livePreview.destroy(); source.cancel(); facts.close(); homeWorker.shutdown(); worker.shutdown(); prefetcher.shutdown(); sourceWorker.shutdownNow(); super.onDestroy(); }
     @Override protected void onSaveInstanceState(Bundle state) { state.putString("location",json.toJson(pendingLocation!=null?pendingLocation:location())); super.onSaveInstanceState(state); }
 }

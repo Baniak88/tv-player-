@@ -10,6 +10,8 @@ android {
         versionCode 66
         versionName '2.4.0'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+        // Colours of the shared screens: navy on the TV, slate on phones.
+        buildConfigField 'boolean', 'NAVY', 'false'
     }
     signingConfigs {
         preview {

@@ -23,6 +23,8 @@ final class LiveChannelQueue {
         for(Channel item:items) { if(group!=null && !group.isEmpty() && !group.equals(item.group())) continue; if(onlyFavorites && !favorites.contains(item.url())) continue; if(!search.isEmpty() && !TitleSearch.matches(item.name(),search) && !TitleSearch.matches(item.group(),search)) continue; scope.add(item); }
         return new LiveChannelQueue(scope,current);
     }
+    /** Channels of the bouquet chosen in the side panel. */
+    static LiveChannelQueue of(List<Channel> items,String current) { return new LiveChannelQueue(items,current); }
     private int indexOf(String url) { for(int i=0;i<channels.size();i++) if(channels.get(i).url().equals(url)) return i; return -1; }
     boolean canNavigate() { return selected>=0 && channels.size()>1; }
     Channel move(int offset) { if(!canNavigate()) return null; selected=Math.floorMod(selected+offset,channels.size()); return channels.get(selected); }

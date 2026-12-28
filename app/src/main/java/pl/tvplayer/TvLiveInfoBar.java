@@ -22,9 +22,9 @@ final class TvLiveInfoBar extends LinearLayout {
     private GuideRepository.Data data;
     TvLiveInfoBar(Context context) {
         super(context); setOrientation(VERTICAL); setPadding(dp(48),dp(56),dp(48),dp(28));
-        setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0x00000000,0xCC0A0E10,0xF20A0E10,0xFA0A0E10}));
+        setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0x00000000,Ui.shade(0xB8),Ui.shade(0xDC),Ui.shade(0xEB)}));
         LinearLayout main=new LinearLayout(context); main.setGravity(Gravity.CENTER_VERTICAL); addView(main,new LayoutParams(-1,-2));
-        FrameLayout box=new FrameLayout(context); box.setBackground(Ui.shape(context,0xE61A262B,16,0x33FFFFFF)); box.setPadding(dp(8),dp(8),dp(8),dp(8));
+        FrameLayout box=new FrameLayout(context); box.setBackground(Ui.shape(context,Ui.NAVY?0xCC12283E:0xE61A262B,16,0x33FFFFFF)); box.setPadding(dp(8),dp(8),dp(8),dp(8));
         logoText=text("",14,0xFFF3F6FA); logoText.setGravity(Gravity.CENTER); logoText.setMaxLines(3); logoText.setEllipsize(android.text.TextUtils.TruncateAt.END); logoText.setLineSpacing(0,1.1f); logoText.setTypeface(null,Typeface.BOLD); box.addView(logoText,new FrameLayout.LayoutParams(-1,-1));
         logo=new ImageView(context); logo.setScaleType(ImageView.ScaleType.FIT_CENTER); box.addView(logo,new FrameLayout.LayoutParams(-1,-1));
         main.addView(box,new LayoutParams(dp(112),dp(80)));
@@ -40,7 +40,7 @@ final class TvLiveInfoBar extends LinearLayout {
         LinearLayout nextRow=row(copy,0); chip(nextRow,"POTEM",SOFT,0x1FFFFFFF); nextTime=time(nextRow,SOFT); next=title(nextRow,16,SOFT);
         LinearLayout footer=new LinearLayout(context); footer.setGravity(Gravity.CENTER_VERTICAL); LayoutParams bottom=new LayoutParams(-1,-2); bottom.topMargin=dp(14); addView(footer,bottom);
         audio=text("",13,SOFT); audio.setSingleLine(true); audio.setEllipsize(android.text.TextUtils.TruncateAt.END); footer.addView(audio,new LayoutParams(0,-2,1));
-        TextView hints=text("▲▼ kanały    ◀ program TV    ▶ opcje    OK ukryj",13,0xFF8F99A6); hints.setPadding(dp(16),0,dp(16),0); footer.addView(hints,new LayoutParams(-2,-2));
+        TextView hints=text("▲▼ kanał    ◀ lista kanałów    ▶ program TV    ☰ opcje    OK ukryj",13,0xFF8F99A6); hints.setPadding(dp(16),0,dp(16),0); footer.addView(hints,new LayoutParams(-2,-2));
         remaining=text("",13,SOFT); footer.addView(remaining,new LayoutParams(-2,-2));
     }
     private int dp(int value) { return Ui.dp(getContext(),value); }
@@ -53,7 +53,7 @@ final class TvLiveInfoBar extends LinearLayout {
     private TextView time(LinearLayout row,int color) { TextView time=text("",15,color); time.setSingleLine(true); LayoutParams size=new LayoutParams(dp(108),-2); size.leftMargin=dp(12); row.addView(time,size); return time; }
     private TextView title(LinearLayout row,int size,int color) { TextView title=text("",size,color); title.setSingleLine(true); title.setEllipsize(android.text.TextUtils.TruncateAt.END); row.addView(title,new LayoutParams(0,-2,1)); return title; }
     void channel(String name) {
-        String value=name==null?"":name; channel.setText(value);
+        String value=name==null?"":name; channel.setText(NewestTitles.bare(value)[1]);
         String shortName=value.replaceAll("(?i)\\b(fhd|uhd|hd|sd|4k|hevc|pl|raw)\\b|[|:\\[\\]]"," ").trim().replaceAll("\\s+"," ");
         logoText.setText(shortName);
         // Whole words only: a long word ("demonstracyjny") gets a smaller font instead of being split in the middle.

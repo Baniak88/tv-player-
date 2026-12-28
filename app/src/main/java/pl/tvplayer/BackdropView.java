@@ -14,6 +14,11 @@ import java.util.concurrent.*;
  */
 final class BackdropView extends ImageView {
     private static final int W=128,H=72,TOP=0xFF1D2C32,MIDDLE=0xFF111A1E,BOTTOM=0xFF080B0D;
+    /** Navy: dark blue above, almost black below, with one teal glow at the top edge. */
+    private static int navy(float x,float y) {
+        int base=Look.mix(0xFF051829,0xFF040912,Math.min(1,y/.82f)); float dx=(x-.43f)/.806f,dy=(y+.14f)/1.612f,far=(float)Math.sqrt(dx*dx+dy*dy);
+        return far<.29f?Look.mix(0xFF155471,Look.mix(base,0xFF0A3049,.9f),far/.29f):far<.67f?Look.mix(base,0xFF0A3049,.9f*(.67f-far)/.38f):base;
+    }
     private final Paint paint=new Paint(Paint.FILTER_BITMAP_FLAG|Paint.DITHER_FLAG);
     private final Rect area=new Rect();
     /** The blur takes long enough on a TV stick to drop frames, so it never runs on the UI thread. */
@@ -64,9 +69,9 @@ final class BackdropView extends ImageView {
         }
         int[] out=new int[W*H];
         for(int y=0;y<H;y++) {
-            float t=y/(H-1f); int base=t<.45f?Look.mix(TOP,MIDDLE,t/.45f):Look.mix(MIDDLE,BOTTOM,(t-.45f)/.55f); float strength=.62f*Math.max(0,1-t/.92f);
+            float t=y/(H-1f); int base=t<.45f?Look.mix(TOP,MIDDLE,t/.45f):Look.mix(MIDDLE,BOTTOM,(t-.45f)/.55f); float strength=(Ui.NAVY?.42f:.62f)*Math.max(0,1-t/.92f);
             for(int x=0;x<W;x++) {
-                int color=base;
+                if(Ui.NAVY) base=navy(x/(W-1f),t); int color=base;
                 if(glow!=null) {
                     int g=glow[y*W+x]; float light=(Color.red(g)*.3f+Color.green(g)*.59f+Color.blue(g)*.11f),cap=light>80?80/light:1;
                     // The left side stays calmer: that is where titles and lists are read.

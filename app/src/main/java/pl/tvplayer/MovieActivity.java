@@ -62,7 +62,7 @@ public final class MovieActivity extends Activity {
         int width=getResources().getDisplayMetrics().widthPixels,heroHeight=Math.min(dp(300),Math.max(dp(180),width*9/16));
         FrameLayout hero=new FrameLayout(this); hero.setBackgroundColor(Ui.SURFACE);
         ImageView artwork=new ImageView(this); artwork.setScaleType(details.backdrop().isEmpty()?ImageView.ScaleType.FIT_CENTER:ImageView.ScaleType.CENTER_CROP); hero.addView(artwork,new FrameLayout.LayoutParams(-1,-1)); ImageLoader.get(this).load(details.backdrop().isEmpty()?details.cover():details.backdrop(),artwork,width,heroHeight);
-        View shade=new View(this); shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0x660A0E10,0x110A0E10,Ui.BG})); hero.addView(shade,new FrameLayout.LayoutParams(-1,-1));
+        View shade=new View(this); shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{Ui.shade(0x66),Ui.shade(0x11),Ui.BG})); hero.addView(shade,new FrameLayout.LayoutParams(-1,-1));
         Button back=Ui.button(this,"‹"); back.setVisibility(View.GONE); back.setTextSize(30); back.setTextColor(Ui.TEXT); back.setContentDescription("Wróć do filmów"); back.setOnClickListener(v -> finish()); FrameLayout.LayoutParams backSize=new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.TOP|Gravity.LEFT); backSize.leftMargin=dp(12); backSize.topMargin=dp(10); hero.addView(back,backSize);
         TextView brand=text(Ui.BRAND,12,Ui.ACCENT); brand.setVisibility(View.GONE); brand.setTypeface(null,Typeface.BOLD); FrameLayout.LayoutParams brandSize=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.RIGHT); brandSize.topMargin=dp(26); brandSize.rightMargin=dp(20); hero.addView(brand,brandSize); if(!details.cover().isEmpty() || !details.backdrop().isEmpty()) content.addView(hero,new LinearLayout.LayoutParams(-1,heroHeight));
         LinearLayout copy=column(); copy.setPadding(dp(20),dp(4),dp(20),dp(24)); content.addView(copy,new LinearLayout.LayoutParams(-1,-2));
@@ -91,7 +91,7 @@ public final class MovieActivity extends Activity {
         FrameLayout hero=new FrameLayout(this); televisionHero=hero; hero.setBackgroundColor(Ui.BG); hero.setMinimumHeight(heroHeight); content.addView(hero,new LinearLayout.LayoutParams(-1,-2));
         ImageView artwork=new ImageView(this); artwork.setScaleType(ImageView.ScaleType.CENTER_CROP); artwork.setAlpha(details.backdrop().isEmpty()?.18f:.35f); hero.addView(artwork,new FrameLayout.LayoutParams(-1,-1));
         ImageLoader.get(this).load(details.backdrop().isEmpty()?details.cover():details.backdrop(),artwork,width,heroHeight);
-        View shade=new View(this); shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{0xF20A0E10,0xCC0A0E10,0x8C0A0E10})); hero.addView(shade,new FrameLayout.LayoutParams(-1,-1));
+        View shade=new View(this); shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{Ui.shade(0xF2),Ui.shade(0xCC),Ui.shade(0x8C)})); hero.addView(shade,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout layout=new LinearLayout(this); layout.setGravity(Gravity.CENTER_VERTICAL); layout.setPadding(side,dp(40),side,dp(40)); hero.addView(layout,new FrameLayout.LayoutParams(-1,-2,Gravity.CENTER_VERTICAL));
         FrameLayout poster=new FrameLayout(this); poster.setBackground(Ui.shape(this,Ui.TV_CARD,18,0x33FFFFFF)); poster.setClipToOutline(true);
         TextView posterName=text(details.title(),16,Ui.MUTED); posterName.setGravity(Gravity.CENTER); posterName.setPadding(dp(12),dp(12),dp(12),dp(12)); poster.addView(posterName,new FrameLayout.LayoutParams(-1,-1));
@@ -158,7 +158,7 @@ public final class MovieActivity extends Activity {
             televisionHero.setMinimumHeight(height);
         }
     }
-    private void playback(boolean fromStart) { if(fromStart) WatchProgress.restart(this,source.url()); startActivity(new Intent(this,PlayerActivity.class).putExtra("url",source.url()).putExtra("name",details.title()).putExtra("kind","movie").putExtra("television",television)); }
+    private void playback(boolean fromStart) { if(fromStart) WatchProgress.restart(this,source.url()); startActivity(new Intent(this,PlayerActivity.class).putExtra("url",source.url()).putExtra("name",details.title()).putExtra("kind","movie").putExtra("logo",source.logo().isEmpty()?details.cover():source.logo()).putExtra("group",source.group()).putExtra("television",television)); }
     private void favorite() { if(!favoritesReady) return; if(!favorites.add(source.url())) favorites.remove(source.url()); updateProgress(); Set<String> saved=new HashSet<>(favorites); LibraryStore.favoritesChanged(saved); worker.execute(() -> { try { new LibraryStore(this).saveFavorites(saved); } catch(Exception e) { runOnUiThread(() -> { if(!isDestroyed()) Toast.makeText(this,"Nie udało się zapisać Mojej listy.",Toast.LENGTH_LONG).show(); }); } }); }
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         int code=event.getKeyCode();

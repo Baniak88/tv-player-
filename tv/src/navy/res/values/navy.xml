@@ -1,0 +1,27 @@
+<!-- The TV app in navy and yellow; the phone app keeps the slate look of app/src/main/res. -->
+<resources>
+    <style name="TvTheme" parent="@style/BaseAppTheme">
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:colorAccent">#FFCE45</item>
+        <item name="android:colorControlActivated">#FFCE45</item>
+        <item name="android:textColorHighlight">#66FFCE45</item>
+        <item name="android:windowBackground">#040912</item>
+        <item name="android:statusBarColor">#040912</item>
+        <item name="android:navigationBarColor">#040912</item>
+    </style>
+    <style name="AppDialog" parent="android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorBackground">#102034</item>
+        <item name="android:windowBackground">@drawable/dialog_background</item>
+        <item name="android:colorAccent">#FFCE45</item>
+        <item name="android:textColorPrimary">#F6FAFE</item>
+        <item name="android:textColorSecondary">#ADC0D2</item>
+        <item name="android:windowTitleStyle">@style/AppDialogTitle</item>
+        <item name="android:editTextStyle">@style/AppInput</item>
+        <item name="android:buttonBarButtonStyle">@style/AppDialogButton</item>
+        <item name="android:buttonBarPositiveButtonStyle">@style/AppDialogButton</item>
+        <item name="android:buttonBarNegativeButtonStyle">@style/AppDialogButton</item>
+        <item name="android:buttonBarNeutralButtonStyle">@style/AppDialogButton</item>
+    </style>
+</resources>

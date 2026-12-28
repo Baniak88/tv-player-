@@ -38,6 +38,8 @@ final class TvShelfView extends RecyclerView {
         setItemAnimator(null); setItemViewCacheSize(4); cardPool.setMaxRecycledViews(0,24); setHasFixedSize(false); setClipToPadding(false); setPadding(0,0,0,dp(12));
         setDescendantFocusability(FOCUS_AFTER_DESCENDANTS); setFocusable(false);
     }
+    /** Room below the last row, so that it can stand at the top like every other row. */
+    @Override protected void onSizeChanged(int w,int h,int oldW,int oldH) { super.onSizeChanged(w,h,oldW,oldH); int room=Math.max(dp(12),h-cardsHeight()-dp(28)); if(room!=getPaddingBottom()) post(() -> setPadding(0,0,0,room)); }
     private int dp(int n) { return Ui.dp(getContext(),n); }
     private boolean compact() { return getResources().getDisplayMetrics().heightPixels/getResources().getDisplayMetrics().density<650; }
     /** Section tiles share the full row width; posters keep the 2:3 shape of film artwork. */
@@ -149,14 +151,14 @@ final class TvShelfView extends RecyclerView {
             View frame=new View(getContext()); frame.setDuplicateParentStateEnabled(true); StateListDrawable ring=new StateListDrawable(); ring.addState(new int[]{android.R.attr.state_focused},Look.frame(getContext(),13,0)); ring.addState(new int[]{},Ui.shape(getContext(),0,12,0x24FFFFFF)); frame.setBackground(ring); stage.addView(frame,new FrameLayout.LayoutParams(artSize));
             View play=new View(getContext()); play.setDuplicateParentStateEnabled(true); StateListDrawable mark=new StateListDrawable(); mark.addState(new int[]{android.R.attr.state_focused},new Look.Play(dp(38),Ui.TV_GOLD,Ui.ON_ACCENT)); mark.addState(new int[]{},new ColorDrawable(0)); play.setBackground(mark);
             FrameLayout.LayoutParams playSize=new FrameLayout.LayoutParams(dp(38),dp(38),Gravity.CENTER); playSize.topMargin=dp(4); stage.addView(play,playSize); view.addView(stage,new LinearLayout.LayoutParams(-1,artworkHeight()+dp(8)));
-            title=text("",14,Ui.MUTED); title.setTextColor(new android.content.res.ColorStateList(new int[][]{new int[]{android.R.attr.state_focused},new int[]{}},new int[]{Ui.TEXT,0xFFC3CDD1})); title.setDuplicateParentStateEnabled(true); title.setGravity(Gravity.CENTER_HORIZONTAL); title.setMaxLines(titleLines()); title.setEllipsize(android.text.TextUtils.TruncateAt.END); title.setPadding(0,dp(6),0,0); view.addView(title,new LinearLayout.LayoutParams(-1,-2));
+            title=text("",14,Ui.MUTED); title.setTextColor(new android.content.res.ColorStateList(new int[][]{new int[]{android.R.attr.state_focused},new int[]{}},new int[]{Ui.TEXT,Ui.SOFT})); title.setDuplicateParentStateEnabled(true); title.setGravity(Gravity.CENTER_HORIZONTAL); title.setMaxLines(titleLines()); title.setEllipsize(android.text.TextUtils.TruncateAt.END); title.setPadding(0,dp(6),0,0); view.addView(title,new LinearLayout.LayoutParams(-1,-2));
             // Section tile on the home screen: a round icon, the section name and how much is inside.
             tileBox=new LinearLayout(getContext()); tileBox.setGravity(Gravity.CENTER_VERTICAL); tileBox.setVisibility(GONE);
             tileIcon=new ImageView(getContext()); tileIcon.setScaleType(ImageView.ScaleType.CENTER); tileIcon.setBackground(Ui.shape(getContext(),Look.WELL,30,0)); tileBox.addView(tileIcon);
             tileCopy=new LinearLayout(getContext()); tileCopy.setOrientation(LinearLayout.VERTICAL);
             tileTitle=text("",19,Ui.TEXT); tileTitle.setTypeface(null,Typeface.BOLD); tileTitle.setSingleLine(true); tileTitle.setEllipsize(android.text.TextUtils.TruncateAt.END); tileCopy.addView(tileTitle);
             tileCount=text("",14,Ui.TV_GOLD); tileCount.setSingleLine(true); tileCount.setEllipsize(android.text.TextUtils.TruncateAt.END); tileCopy.addView(tileCount);
-            tileCaption=text("",14,0xFFC3CDD1); tileCaption.setSingleLine(true); tileCaption.setEllipsize(android.text.TextUtils.TruncateAt.END); tileCopy.addView(tileCaption); tileBox.addView(tileCopy);
+            tileCaption=text("",14,Ui.SOFT); tileCaption.setSingleLine(true); tileCaption.setEllipsize(android.text.TextUtils.TruncateAt.END); tileCopy.addView(tileCaption); tileBox.addView(tileCopy);
             view.addView(tileBox,new LinearLayout.LayoutParams(-1,-1));
             RecyclerView.LayoutParams size=new RecyclerView.LayoutParams(posterWidth(),-1); size.rightMargin=dp(14); view.setLayoutParams(size);
         }
@@ -171,7 +173,7 @@ final class TvShelfView extends RecyclerView {
         }
         @Override public void onBindViewHolder(ViewHolder holder,int position) {
             if(!(holder instanceof Row row)) return;
-            TvShelfCatalog.Shelf shelf=shelves.get(position-1); row.title.setText(shelf.title()+"   ›");
+            TvShelfCatalog.Shelf shelf=shelves.get(position-1); row.title.setText(TvActivity.bouquetLabel(shelf.title())[1]+"   ›");
             boolean shortcuts=!shelf.channels().isEmpty() && shelf.channels().get(0).kind().equals("shortcut");
             // Section tiles sit centred as one symmetric group; content shelves start at the left edge.
             row.header.setVisibility(shortcuts?GONE:VISIBLE); row.more.setOnClickListener(v -> actions.more(shelf)); row.more.setVisibility(shelf.more()?VISIBLE:GONE); ((LinearLayout)row.itemView).setGravity(shortcuts?Gravity.CENTER_HORIZONTAL:Gravity.START);
@@ -191,7 +193,8 @@ final class TvShelfView extends RecyclerView {
             boolean tile=shortcuts && channel!=null,folder=channel!=null && channel.kind().equals("series"); RecyclerView.LayoutParams size=(RecyclerView.LayoutParams)card.view.getLayoutParams();
             size.width=tile?tileWidth():posterWidth(); size.height=tile?tileHeight():-1; size.leftMargin=tile?dp(8):0; size.rightMargin=dp(tile?8:14); size.bottomMargin=0;
             card.stage.setVisibility(tile?GONE:VISIBLE); card.title.setVisibility(tile?GONE:VISIBLE); card.tileBox.setVisibility(tile?VISIBLE:GONE);
-            for(View sheet:card.stack) sheet.setVisibility(folder?VISIBLE:GONE); card.badge.setVisibility(folder?VISIBLE:GONE);
+            for(View sheet:card.stack) sheet.setVisibility(folder?VISIBLE:GONE); card.badge.setVisibility(GONE); // the sheets behind the poster already say that it opens into episodes
+
             ImageLoader.get(getContext()).load(tile || channel==null?"":channel.logo(),card.image,dp(132),dp(180));
             // A reused card may still carry the focus zoom of the title it showed before.
             View zoomed=shortcuts?card.view:card.stage; zoomed.animate().cancel(); float rest=card.view.isFocused()?(shortcuts?1.03f:1.06f):1f; zoomed.setScaleX(rest); zoomed.setScaleY(rest);
@@ -207,9 +210,9 @@ final class TvShelfView extends RecyclerView {
                 card.tileCopy.setLayoutParams(upright?new LinearLayout.LayoutParams(-1,-2):new LinearLayout.LayoutParams(0,-2,1)); card.tileCopy.setGravity(upright?Gravity.CENTER_HORIZONTAL:Gravity.START);
             } else {
                 card.view.setBackground(null); card.view.setPadding(0,0,0,0); card.stage.getLayoutParams().height=artworkHeight()+dp(8);
-                card.placeholder.setTextSize(channel==null?30:14); card.placeholder.setText(channel==null?"→":channel.name()); card.title.setMaxLines(titleLines());
+                card.placeholder.setTextSize(channel==null?30:14); card.placeholder.setText(channel==null?"→":NewestTitles.bare(channel.name())[1]); card.title.setMaxLines(titleLines());
             }
-            card.title.setText(channel==null?"Pokaż wszystkie · "+Ui.count(shelf.total()):channel.name());
+            card.title.setText(channel==null?"Pokaż wszystkie · "+Ui.count(shelf.total()):NewestTitles.bare(channel.name())[1]);
             card.view.setContentDescription(channel==null?"Pokaż wszystkie: "+shelf.title():channel.name());
             card.view.setOnClickListener(v -> { int current=card.getBindingAdapterPosition(); if(current==RecyclerView.NO_POSITION) return; if(current>=shelf.channels().size()) actions.more(shelf); else actions.open(shelf.channels().get(current)); });
             card.view.setOnLongClickListener(v -> { int current=card.getBindingAdapterPosition(); if(current>=0 && current<shelf.channels().size()) actions.options(shelf.channels().get(current)); return true; });

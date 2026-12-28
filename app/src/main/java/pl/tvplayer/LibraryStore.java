@@ -227,6 +227,54 @@ final class LibraryStore {
         }
         return result;
     }
+    /**
+     * The newest titles for the start page. Read once per version of the library and then kept as a small file, so that
+     * the start page never waits for tens of thousands of titles.
+     */
+    NewestTitles.Result newest(String section,int limit) throws Exception {
+        String name,stamp; byte[] packed=null; List<Channel> items;
+        synchronized(LOCK) {
+            String current=generation(); if(current==null || !kindsCurrent()) return new NewestTitles.Result(new ArrayList<>(),false);
+            name="catalog-"+current+"-"+section+".enc"; File source=new File(context.getFilesDir(),name); stamp=name+":"+source.length()+":"+source.lastModified()+":"+limit;
+            NewestTitles.Result saved=savedNewest(section,stamp); if(saved!=null) return saved;
+            Cached cached=CACHE.get(name); items=cached==null?null:cached.valid(source); if(items==null) packed=decryptedRead(name);
+        }
+        NewestTitles newest=new NewestTitles(limit);
+        if(items!=null) for(Channel channel:items) newest.add(channel);
+        else try(JsonReader reader=new JsonReader(new BufferedReader(new InputStreamReader(new GZIPInputStream(new ByteArrayInputStream(packed)),StandardCharsets.UTF_8)))) { reader.beginArray(); while(reader.hasNext()) newest.add(readChannel(reader)); }
+        NewestTitles.Result result=newest.result(); ByteArrayOutputStream plain=new ByteArrayOutputStream();
+        try(JsonWriter writer=new JsonWriter(new OutputStreamWriter(plain,StandardCharsets.UTF_8))) { writer.beginArray().value(stamp).value(result.dated()); for(Channel channel:result.items()) writeChannel(writer,channel); writer.endArray(); }
+        synchronized(LOCK) { encryptedWrite("newest-"+section+".enc",plain.toByteArray()); }
+        return result;
+    }
+    private NewestTitles.Result savedNewest(String section,String stamp) {
+        try(JsonReader reader=new JsonReader(new InputStreamReader(new ByteArrayInputStream(decryptedRead("newest-"+section+".enc")),StandardCharsets.UTF_8))) {
+            reader.beginArray(); if(!stamp.equals(reader.nextString())) return null; boolean dated=reader.nextBoolean(); List<Channel> items=new ArrayList<>(); while(reader.hasNext()) items.add(readChannel(reader)); return new NewestTitles.Result(items,dated);
+        } catch(Exception missing) { return null; }
+    }
+    /** Something watched on this device; an episode also remembers its series. Encrypted, because addresses carry the account. */
+    record Watched(Channel channel,String series,String seriesUrl,String art) {}
+    private static final int WATCHED=24;
+    List<Watched> watched() {
+        List<Watched> result=new ArrayList<>();
+        synchronized(LOCK) {
+            try(JsonReader reader=new JsonReader(new InputStreamReader(new ByteArrayInputStream(decryptedRead("watched.enc")),StandardCharsets.UTF_8))) {
+                reader.beginArray(); while(reader.hasNext()) { reader.beginArray(); Channel channel=readChannel(reader); result.add(new Watched(channel,reader.nextString(),reader.nextString(),reader.nextString())); reader.endArray(); }
+            } catch(Exception missing) { /* Nothing watched yet. */ }
+        }
+        return result;
+    }
+    /** Newest first; one entry per channel, film and series. */
+    void watched(Watched item) throws Exception {
+        synchronized(LOCK) {
+            List<Watched> items=watched(); items.removeIf(old -> old.channel().url().equals(item.channel().url()) || !item.seriesUrl().isEmpty() && old.seriesUrl().equals(item.seriesUrl())); items.add(0,item);
+            ByteArrayOutputStream plain=new ByteArrayOutputStream();
+            try(JsonWriter writer=new JsonWriter(new OutputStreamWriter(plain,StandardCharsets.UTF_8))) { writer.beginArray(); for(Watched row:items.subList(0,Math.min(WATCHED,items.size()))) { writer.beginArray(); writeChannel(writer,row.channel()); writer.value(row.series()).value(row.seriesUrl()).value(row.art()).endArray(); } writer.endArray(); }
+            encryptedWrite("watched.enc",plain.toByteArray());
+        }
+    }
+    /** After changing the provider old addresses lead nowhere. */
+    void forgetWatched() { synchronized(LOCK) { file("watched.enc").delete(); } }
     /** Decrypts a section into the shared cache without holding the library lock, so screens never wait for it. */
     void warm(String section) {
         String generation,name; File source;

@@ -77,6 +77,7 @@ public class PlayerActivity extends Activity {
     private int sensorOrientation=ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR;
     private LinearLayout toolbar;
     private TvLiveInfoBar liveInfo;
+    private TvSidePanels panels;
     private final android.os.Handler infoHandler=new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable hideInfo=() -> setLiveInfoVisible(false);
     private final java.util.concurrent.ExecutorService guideWorker=java.util.concurrent.Executors.newSingleThreadExecutor();
@@ -139,6 +140,16 @@ public class PlayerActivity extends Activity {
             liveInfo=new TvLiveInfoBar(this); liveInfo.channel(getIntent().getStringExtra("name")); liveInfo.logo(getIntent().getStringExtra("logo")); DisplaySettings.pad(liveInfo,dp(48),dp(56),dp(48),dp(28));
             liveInfo.guide(null); liveInfo.audio("Audio: oczekiwanie na ścieżkę");
             root.addView(liveInfo,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
+            android.graphics.Rect safe=new android.graphics.Rect(); View probe=new View(this); DisplaySettings.pad(probe,0,0,0,0); safe.left=probe.getPaddingLeft();
+            panels=new TvSidePanels(this,guideWorker,safe.left,new TvSidePanels.Actions() {
+                @Override public void tune(Channel channel,List<Channel> bouquet,String group,boolean favorites) {
+                    channelQueue=LiveChannelQueue.of(bouquet,channel.url()); getIntent().putExtra("navigation_scope",true).putExtra("navigation_group",group).putExtra("navigation_query","").putExtra("navigation_favorites",favorites);
+                    if(channel.url().equals(url)) showLiveInfo(); else tuneTo(channel);
+                }
+                @Override public void replay(Channel archive) { startActivity(new android.content.Intent(PlayerActivity.this,PlayerActivity.class).putExtra("television",television).putExtra("url",archive.url()).putExtra("name",archive.name()).putExtra("kind",archive.kind())); }
+                @Override public void closed() { view.requestFocus(); }
+            });
+            root.addView(panels,new FrameLayout.LayoutParams(-1,-1));
         }
         // The top bar follows the player controls everywhere: films and series hide it together with the controls, like live TV.
         view.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener)(visibility -> { captionsAbove(visibility==View.VISIBLE && !isInPictureInPictureMode()?.2f:0); if(liveInfo==null && !isInPictureInPictureMode()) toolbar.setVisibility(visibility); }));
@@ -151,7 +162,7 @@ public class PlayerActivity extends Activity {
             view.setControllerHideOnTouch(true);
         }
         error=new LinearLayout(this); error.setOrientation(LinearLayout.VERTICAL); error.setGravity(Gravity.CENTER);
-        error.setBackground(Ui.shape(this,0xFF1A262B,22,0x33FFFFFF)); error.setPadding(dp(24),dp(20),dp(24),dp(20));
+        error.setBackground(Ui.shape(this,Ui.NAVY?0xFF102034:0xFF1A262B,22,0x33FFFFFF)); error.setPadding(dp(24),dp(20),dp(24),dp(20));
         message=new TextView(this); message.setTextColor(-1); message.setTextSize(17); message.setGravity(Gravity.CENTER); error.addView(message);
         retry=action("Spróbuj ponownie"); Ui.televisionButton(retry,true); retry.setPadding(dp(24),0,dp(24),0); LinearLayout.LayoutParams again=new LinearLayout.LayoutParams(-2,dp(48)); again.topMargin=dp(18); error.addView(retry,again);
         retry.setOnClickListener(v -> {
@@ -253,7 +264,9 @@ public class PlayerActivity extends Activity {
     }
     private void captionsAbove(float height) { androidx.media3.ui.SubtitleView captions=view.getSubtitleView(); if(captions!=null) captions.setBottomPaddingFraction(Math.max(height,androidx.media3.ui.SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION)); }
     private void changeChannel(int offset) {
-        if(onDemand || channelQueue==null || !resumed || isFinishing() || isDestroyed() || enteringPip || isInPictureInPictureMode()) return; Channel channel=channelQueue.move(offset); if(channel==null) return;
+        if(onDemand || channelQueue==null || !resumed || isFinishing() || isDestroyed() || enteringPip || isInPictureInPictureMode()) return; Channel channel=channelQueue.move(offset); if(channel!=null) tuneTo(channel);
+    }
+    private void tuneTo(Channel channel) {
         // One player: stop the old source before opening the next and retain the decoder/audio output.
         ExoPlayer reusable=player;
         if(player!=null) { closeRecovery(); view.setPlayer(null); if(playbackListener!=null) player.removeListener(playbackListener); player.stop(); player=null; } stopStreamObservation();
@@ -291,14 +304,14 @@ public class PlayerActivity extends Activity {
         infoHandler.removeCallbacks(hideInfo);
     }
     private void showLiveInfo() {
-        if(liveInfo==null || !resumed || isFinishing() || enteringPip || isInPictureInPictureMode()) return;
+        if(liveInfo==null || !resumed || isFinishing() || enteringPip || isInPictureInPictureMode() || panels!=null && panels.open()) return;
         setLiveInfoVisible(true); liveInfo.update();
         if(player!=null) liveInfo.audio(PlaybackAudio.description(player.getCurrentTracks()));
         String requestedUrl=url;
         GuideRepository.get(this).request(liveChannel(),false,data -> { if(resumed && !isDestroyed() && liveInfo!=null && requestedUrl.equals(url)) liveInfo.guide(data); });
         infoHandler.postDelayed(hideInfo,6500);
     }
-    @Override public void onBackPressed() { if(liveInfo!=null && liveInfo.getVisibility()==View.VISIBLE) { setLiveInfoVisible(false); return; } super.onBackPressed(); }
+    @Override public void onBackPressed() { if(panels!=null && panels.open()) { panels.close(); return; } if(liveInfo!=null && liveInfo.getVisibility()==View.VISIBLE) { setLiveInfoVisible(false); return; } super.onBackPressed(); }
     @Override public boolean dispatchTouchEvent(MotionEvent event) {
         if(adjustments!=null) {
             int result=adjustments.touch(event,view,toolbar,resumed && fullscreen && !enteringPip && !isInPictureInPictureMode() && !error.isShown());
@@ -436,6 +449,20 @@ public class PlayerActivity extends Activity {
             default: return "";
         }
     }
+    /** The channel on the screen with everything its programme needs. */
+    private Channel shownChannel() { return liveChannel().withLogo(getIntent().getStringExtra("logo")); }
+    private void openPanel(boolean list) {
+        if(panels==null || !resumed || isFinishing()) return; setLiveInfoVisible(false);
+        if(list) { String group=getIntent().getStringExtra("navigation_group"); boolean scope=getIntent().getBooleanExtra("navigation_scope",false); panels.channels(shownChannel(),scope && group!=null?group:getIntent().getStringExtra("group")==null?"":getIntent().getStringExtra("group"),scope && getIntent().getBooleanExtra("navigation_favorites",false)); }
+        else panels.guide(shownChannel());
+    }
+    /** Kept for "Oglądaj dalej" and the channels of the start page; passing through a channel does not count. */
+    private final Runnable watching=() -> {
+        if(url==null || isDestroyed()) return; String name=getIntent().getStringExtra("name"),kind=getIntent().getStringExtra("kind"); if(name==null || name.startsWith("Archiwum · ")) return;
+        String logo=getIntent().getStringExtra("logo"),series=episode?getIntent().getStringExtra("series_title"):"",address=episode?getIntent().getStringExtra("episodes_series"):"",art=getIntent().getStringExtra("series_art");
+        Channel plain=liveChannel(),seen=new Channel(name,url,plain.group(),plain.epgId(),episode?"episode":onDemand?"movie":"tv",plain.guideUrl(),plain.archiveDays(),plain.timezone()).withLogo(logo); LibraryStore.Watched entry=new LibraryStore.Watched(seen,series==null?"":series,address==null?"":address,art==null?"":art);
+        try { guideWorker.execute(() -> { try { new LibraryStore(this).watched(entry); } catch(Exception ignored) { /* Only a convenience. */ } }); } catch(java.util.concurrent.RejectedExecutionException closing) { }
+    };
     private void openGuide() {
         GuideDialog.open(this,liveChannel(),guideWorker,c -> {
             if(c.kind().equals("tv")) { if(player!=null) { player.seekToDefaultPosition(); player.play(); } return; }
@@ -491,12 +518,13 @@ public class PlayerActivity extends Activity {
         }
     }
     @Override protected void onResume() { super.onResume(); resumed=true; if(!isInPictureInPictureMode()) { updateFullscreen(); revealLiveControls(); } }
-    @Override protected void onPause() { resumed=false; infoHandler.removeCallbacks(hideInfo); if(adjustments!=null) adjustments.dismissFeedback(); saveWatchProgress(); if(rotation!=null) rotation.disable(); super.onPause(); }
+    @Override protected void onPause() { resumed=false; infoHandler.removeCallbacks(hideInfo); if(panels!=null) panels.close(); if(adjustments!=null) adjustments.dismissFeedback(); saveWatchProgress(); if(rotation!=null) rotation.disable(); super.onPause(); }
     @Override protected void onStart() { super.onStart(); startPlayback(); }
     private void startPlayback() { startPlayback(null); }
     private void startPlayback(ExoPlayer reusable) {
         if(url==null) return;
         if(player!=null) return;
+        if(television) { infoHandler.removeCallbacks(watching); infoHandler.postDelayed(watching,6000); }
         String token=getIntent().getStringExtra("playback_handoff"); getIntent().removeExtra("playback_handoff");
         PlaybackHandoff.Transfer transfer=!onDemand?PlaybackHandoff.take(token,url):null;
         if(reusable!=null) { player=reusable; GuideRepository.get(this).streamStarted(liveChannel()); streamObserved=true; }
@@ -573,6 +601,10 @@ public class PlayerActivity extends Activity {
     }
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         int code=event.getKeyCode();
+        if(panels!=null && panels.open()) {
+            if(code==KeyEvent.KEYCODE_CHANNEL_UP || code==KeyEvent.KEYCODE_CHANNEL_DOWN || code==KeyEvent.KEYCODE_MENU || code==KeyEvent.KEYCODE_MEDIA_STOP) { if(event.getAction()==KeyEvent.ACTION_DOWN) return true; panels.close(); }
+            else if(code!=KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE && code!=KeyEvent.KEYCODE_MEDIA_PLAY && code!=KeyEvent.KEYCODE_MEDIA_PAUSE) return panels.key(event) || super.dispatchKeyEvent(event);
+        }
         if(episodes!=null && (code==KeyEvent.KEYCODE_CHANNEL_UP || code==KeyEvent.KEYCODE_CHANNEL_DOWN || code==KeyEvent.KEYCODE_MEDIA_NEXT || code==KeyEvent.KEYCODE_MEDIA_PREVIOUS)) {
             if(event.getAction()==KeyEvent.ACTION_UP && !event.isCanceled()) changeEpisode(code==KeyEvent.KEYCODE_CHANNEL_UP || code==KeyEvent.KEYCODE_MEDIA_NEXT?1:-1);
             return true;
@@ -582,9 +614,9 @@ public class PlayerActivity extends Activity {
             return true;
         }
         // Fire TV remotes deliver Menu to whichever view holds focus, so handle it here instead of relying on onKeyUp.
-        // Right/Left are free during live TV (Up/Down zap), so they give one-press access to options and the guide.
+        // During live TV Up/Down change the channel, Left opens the bouquets with their channels and Right the programme.
         if(television && (code==KeyEvent.KEYCODE_MENU || code==KeyEvent.KEYCODE_SETTINGS || liveInfo!=null && (code==KeyEvent.KEYCODE_DPAD_RIGHT || code==KeyEvent.KEYCODE_DPAD_LEFT || code==KeyEvent.KEYCODE_GUIDE))) {
-            if(event.getAction()==KeyEvent.ACTION_UP && !event.isCanceled()) { if(code==KeyEvent.KEYCODE_DPAD_LEFT || code==KeyEvent.KEYCODE_GUIDE) openGuide(); else showOptions(); }
+            if(event.getAction()==KeyEvent.ACTION_UP && !event.isCanceled()) { if(panels!=null && code==KeyEvent.KEYCODE_DPAD_LEFT) openPanel(true); else if(panels!=null && (code==KeyEvent.KEYCODE_DPAD_RIGHT || code==KeyEvent.KEYCODE_GUIDE)) openPanel(false); else showOptions(); }
             return true;
         }
         if(liveInfo!=null && (code==KeyEvent.KEYCODE_MEDIA_REWIND || code==KeyEvent.KEYCODE_MEDIA_FAST_FORWARD)) {

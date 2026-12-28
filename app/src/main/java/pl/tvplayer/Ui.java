@@ -16,17 +16,22 @@ import android.view.View;
 final class Ui {
     static final String APP_NAME = "OKTV Player", BRAND = "OKTV";
     // Desaturated slate rather than navy: on backlit LED TVs dark blue glows as a bright blue sheet.
-    static final int BG = 0xFF0A0E10, SURFACE = 0xFF162024, SURFACE_HIGH = 0xFF243238, BORDER = 0xFF3A4A51,
-        TEXT = 0xFFF4F6F7, MUTED = 0xFFABB7BC, FAINT = 0xFF75838A, ON_ACCENT = 0xFF14181A, ACCENT = 0xFFFFC21A,
+    // The TV app has its own deep navy, the same as on Samsung: near black at the bottom, blue only in the glow at the top.
+    static final boolean NAVY = BuildConfig.NAVY;
+    static final int BG = NAVY ? 0xFF040912 : 0xFF0A0E10, SURFACE = NAVY ? 0xFF0F2136 : 0xFF162024, SURFACE_HIGH = NAVY ? 0xFF1B334B : 0xFF243238, BORDER = NAVY ? 0xFF35506B : 0xFF3A4A51,
+        TEXT = NAVY ? 0xFFF6FAFE : 0xFFF4F6F7, SOFT = NAVY ? 0xFFD5E4EF : 0xFFC3CDD1, MUTED = NAVY ? 0xFFADC0D2 : 0xFFABB7BC, FAINT = NAVY ? 0xFF7C92A8 : 0xFF75838A,
+        ON_ACCENT = NAVY ? 0xFF10140C : 0xFF14181A, ACCENT = NAVY ? 0xFFFFCE45 : 0xFFFFC21A,
         HIGHLIGHT = 0xFF35D0FF, STAR = 0xFFFFC53D, DANGER = 0xFFFF6B6B;
     /** Opaque fallbacks of the glass look for places without a backdrop. */
-    static final int TV_CARD = 0xFF172125, TV_LINE = 0xFF33434A;
+    static final int TV_CARD = NAVY ? 0xFF102034 : 0xFF172125, TV_LINE = NAVY ? 0xFF2C4359 : 0xFF33434A;
     /** Selection and accent colours of the chosen theme (see DisplaySettings). */
-    static int TV_SELECT = 0xFF3B6879, TV_GOLD = 0xFFFFC21A;
+    static int TV_SELECT = NAVY ? 0xFF1F4566 : 0xFF3B6879, TV_GOLD = ACCENT;
     /** English interface (DisplaySettings); Polish is the default and the source language. */
     static volatile boolean english;
     private static final int R_SOURCE = 0x7f0a0ff0, R_SHOWN = 0x7f0a0ff1;
     private Ui() { }
+    /** The darkest background colour with the given opacity, for fades over pictures. */
+    static int shade(int alpha) { return alpha << 24 | (NAVY ? 0x050F1C : 0x0A0E10); }
 
     static boolean television(Context context) {
         return (context.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_TYPE_MASK) == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION
@@ -140,9 +145,10 @@ final class Ui {
 
     /** Pill buttons of the detail pages: accent for the main action, glass for the rest, solid white for the remote's focus. */
     static void televisionButton(Button button,boolean primary) {
-        Context context=button.getContext(); GradientDrawable focused=shape(context,0xFFFFFFFF,26,0); if(primary) focused.setStroke(dp(context,3),TV_GOLD);
+        Context context=button.getContext(); Drawable focused=shape(context,0xFFFFFFFF,26,0); if(primary) ((GradientDrawable)focused).setStroke(dp(context,3),TV_GOLD);
+        if(NAVY) focused=Look.ring(context,26,shape(context,primary?TV_GOLD:0x40FFFFFF,22,0));
         button.setBackground(Look.states(focused,shape(context,primary?Look.mix(TV_GOLD,0xFFFFFFFF,.35f):0x59FFFFFF,26,0),primary?shape(context,TV_GOLD,26,0):Look.glass(context,26)));
-        button.setTextColor(new ColorStateList(new int[][]{new int[]{-android.R.attr.state_enabled},new int[]{android.R.attr.state_focused},new int[]{}},new int[]{FAINT,ON_ACCENT,primary?ON_ACCENT:TEXT}));
+        button.setTextColor(new ColorStateList(new int[][]{new int[]{-android.R.attr.state_enabled},new int[]{android.R.attr.state_focused},new int[]{}},new int[]{FAINT,NAVY && !primary?TEXT:ON_ACCENT,primary?ON_ACCENT:TEXT}));
         button.setTypeface(null,android.graphics.Typeface.BOLD); button.setFocusable(true); /* on a touch screen nothing should look selected before it is tapped */ button.setFocusableInTouchMode(context.getResources().getConfiguration().touchscreen==android.content.res.Configuration.TOUCHSCREEN_NOTOUCH);
     }
 
@@ -159,7 +165,7 @@ final class Ui {
 
     private static ColorStateList buttonColors(int enabled) { return new ColorStateList(new int[][]{new int[]{-android.R.attr.state_enabled},new int[]{}},new int[]{FAINT,enabled}); }
     static LinearLayout detailBar(Context context,String section,Runnable back) {
-        LinearLayout bar=new LinearLayout(context); bar.setGravity(Gravity.CENTER_VERTICAL); bar.setPadding(dp(context,8),dp(context,2),dp(context,16),dp(context,2)); bar.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xF50A0E10,0xE00A0E10,0x000A0E10})); bar.setClickable(true);
+        LinearLayout bar=new LinearLayout(context); bar.setGravity(Gravity.CENTER_VERTICAL); bar.setPadding(dp(context,8),dp(context,2),dp(context,16),dp(context,2)); bar.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{shade(0xF5),shade(0xE0),shade(0)})); bar.setClickable(true);
         Button arrow=button(context,"‹"); ghost(arrow,TEXT); glyph(arrow,NavIcon.BACK,18,TEXT); arrow.setContentDescription(section.equals("Seriale")?"Wróć do seriali":"Wróć do filmów"); arrow.setOnClickListener(v -> back.run()); bar.addView(arrow,new LinearLayout.LayoutParams(dp(context,48),dp(context,48)));
         TextView title=text(context,section,16,TEXT); bar.addView(title,new LinearLayout.LayoutParams(0,-2,1)); TextView brand=text(context,BRAND,14,TEXT); brand.setTypeface(null,android.graphics.Typeface.BOLD); android.text.SpannableString logo=new android.text.SpannableString(BRAND); logo.setSpan(new android.text.style.ForegroundColorSpan(TV_GOLD),0,2,0); brand.setText(logo); bar.addView(brand); return bar;
     }

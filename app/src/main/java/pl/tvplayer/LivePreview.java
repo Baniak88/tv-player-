@@ -59,10 +59,15 @@ final class LivePreview {
         if(television) {
             // Reference layout: the live picture fills the whole card; programme details sit on a dark fade at the bottom.
             video.setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM); picture.setBackgroundColor(0xFF000000);
+            if(Ui.NAVY) { // the picture in its own shape on top, the programme on the card below it
+                panel.setBackground(Ui.shape(activity,0xFF132235,14,0x14FFFFFF)); picture.setBackgroundColor(0xFF000000); picture.setClipToOutline(false); video.setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT);
+                panel.addView(picture,new LinearLayout.LayoutParams(-1,dp(televisionWidth()*9/16))); info=new LinearLayout(activity); info.setOrientation(LinearLayout.VERTICAL); info.setPadding(dp(14),dp(13),dp(14),dp(8)); panel.addView(info,new LinearLayout.LayoutParams(-1,0,1));
+            } else {
             FrameLayout stage=new FrameLayout(activity); stage.addView(picture,new FrameLayout.LayoutParams(-1,-1));
-            View fade=new View(activity); fade.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0x00000000,0x99000000,0xF20A0E10})); FrameLayout.LayoutParams fadeSize=new FrameLayout.LayoutParams(-1,-1); stage.addView(fade,fadeSize);
+            View fade=new View(activity); fade.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0x00000000,0x99000000,Ui.shade(0xF2)})); FrameLayout.LayoutParams fadeSize=new FrameLayout.LayoutParams(-1,-1); stage.addView(fade,fadeSize);
             info=new LinearLayout(activity); info.setOrientation(LinearLayout.VERTICAL); info.setPadding(dp(16),dp(12),dp(16),dp(6)); stage.addView(info,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
             panel.addView(stage,new LinearLayout.LayoutParams(-1,0,1));
+            }
         }
         else if(wide) panel.addView(picture,new LinearLayout.LayoutParams(-1,0,1));
         else { int height=Math.min(Math.round((activity.getResources().getDisplayMetrics().widthPixels-dp(32))*9f/16),Math.round(activity.getResources().getDisplayMetrics().heightPixels*0.21f)); panel.addView(picture,new LinearLayout.LayoutParams(-1,Math.max(dp(130),Math.min(dp(200),height)))); }
@@ -70,7 +75,7 @@ final class LivePreview {
             // Receiver-skin layout: channel in amber with a LIVE chip, programme title, times, remaining time, progress and synopsis.
             LinearLayout head=new LinearLayout(activity); head.setGravity(Gravity.CENTER_VERTICAL); head.setPadding(0,0,0,dp(4));
             channelLabel=Ui.text(activity,"",17,Ui.TV_GOLD); channelLabel.setSingleLine(true); channelLabel.setEllipsize(TextUtils.TruncateAt.END); head.addView(channelLabel,new LinearLayout.LayoutParams(0,-2,1));
-            TextView live=Ui.text(activity,"●  NA ŻYWO",12,Ui.TEXT); live.setTypeface(null,android.graphics.Typeface.BOLD); live.setPadding(dp(10),dp(4),dp(10),dp(4)); live.setBackground(Ui.shape(activity,0x99070B0D,14,0x33FFFFFF));
+            TextView live=Ui.text(activity,"●  NA ŻYWO",12,Ui.TEXT); live.setTypeface(null,android.graphics.Typeface.BOLD); live.setPadding(dp(10),dp(4),dp(10),dp(4)); live.setBackground(Ui.shape(activity,Ui.shade(0x99),14,0x33FFFFFF));
             android.text.SpannableString dot=new android.text.SpannableString("●  NA ŻYWO"); dot.setSpan(new android.text.style.ForegroundColorSpan(0xFFFF5A5A),0,1,0); live.setText(dot); head.addView(live);
             info.addView(head,new LinearLayout.LayoutParams(-1,-2));
             programTitle=Ui.text(activity,"",20,Ui.TEXT); programTitle.setTypeface(null,android.graphics.Typeface.BOLD); programTitle.setSingleLine(true); programTitle.setEllipsize(TextUtils.TruncateAt.END); programTitle.setPadding(0,dp(2),0,0); info.addView(programTitle,new LinearLayout.LayoutParams(-1,-2));
@@ -81,6 +86,7 @@ final class LivePreview {
             progress=new ProgressBar(activity,null,android.R.attr.progressBarStyleHorizontal); progress.setMax(1000);
             progress.setProgressTintList(android.content.res.ColorStateList.valueOf(Ui.TV_GOLD)); progress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Ui.TV_LINE));
             LinearLayout.LayoutParams bar=new LinearLayout.LayoutParams(-1,dp(4)); bar.topMargin=dp(6); info.addView(progress,bar);
+            if(Ui.NAVY) { upcoming=new LinearLayout(activity); upcoming.setOrientation(LinearLayout.VERTICAL); LinearLayout.LayoutParams nextAt=new LinearLayout.LayoutParams(-1,0,1); nextAt.topMargin=dp(12); info.addView(upcoming,nextAt); }
         }
         LinearLayout controls=new LinearLayout(activity); controls.setGravity(Gravity.CENTER_VERTICAL); controls.setPadding(dp(4),0,dp(4),0);
         pause=Ui.button(activity,"Ⅱ"); pause.setId(View.generateViewId()); pause.setContentDescription("Wstrzymaj podgląd"); Ui.ghost(pause,Ui.TEXT); Ui.glyph(pause,NavIcon.PAUSE,18,Ui.TEXT); controls.addView(pause,new LinearLayout.LayoutParams(dp(48),dp(48)));
@@ -102,11 +108,18 @@ final class LivePreview {
         panel.setVisibility(View.GONE);
     }
     /** Remote-control keys mean nothing on a tablet or phone. */
-    private String hint() { return activity.getResources().getConfiguration().touchscreen==android.content.res.Configuration.TOUCHSCREEN_NOTOUCH?"OK pełny ekran · Menu opcje":"Dotknij ponownie: pełny ekran"; }
+    private String hint() { return television || activity.getResources().getConfiguration().touchscreen==android.content.res.Configuration.TOUCHSCREEN_NOTOUCH?"OK pełny ekran · Menu opcje":"Dotknij ponownie: pełny ekran"; }
     private int dp(int n) { return Ui.dp(activity,n); }
     private TextView channelLabel;
+    private LinearLayout upcoming; private String upcomingShown="";
+    /** The next three programmes under the current one. */
+    private void showUpcoming(GuideRepository.Data data,long now,java.time.format.DateTimeFormatter clock) {
+        if(upcoming==null) return; List<Guide.Program> rows=new ArrayList<>(); if(data!=null) for(Guide.Program program:data.programs()) if(program.start()>now) rows.add(program);
+        rows.sort(Comparator.comparingLong(Guide.Program::start)); if(rows.size()>3) rows=rows.subList(0,3); StringBuilder key=new StringBuilder(); for(Guide.Program program:rows) key.append(program.start()).append(program.title()); if(key.toString().equals(upcomingShown)) return; upcomingShown=key.toString(); upcoming.removeAllViews();
+        for(Guide.Program program:rows) { TextView row=Ui.text(activity,"",14,Ui.SOFT); row.setSingleLine(true); row.setEllipsize(TextUtils.TruncateAt.END); row.setPadding(0,dp(3),0,dp(3)); String time=clock.format(java.time.Instant.ofEpochSecond(program.start())); android.text.SpannableString line=new android.text.SpannableString(time+"   "+program.title()); line.setSpan(new android.text.style.ForegroundColorSpan(Ui.TV_GOLD),0,time.length(),0); row.setText(line); upcoming.addView(row,new LinearLayout.LayoutParams(-1,-2)); }
+    }
     /** Preview card width on TV: about 40% of the screen, as in the receiver skin. */
-    int televisionWidth() { float screen=activity.getResources().getDisplayMetrics().widthPixels/activity.getResources().getDisplayMetrics().density; return Math.round(Math.max(300,Math.min(520,(screen-64)*0.40f))); }
+    int televisionWidth() { float screen=activity.getResources().getDisplayMetrics().widthPixels/activity.getResources().getDisplayMetrics().density; return Math.round(Math.max(Ui.NAVY?270:300,Math.min(520,(screen-64)*(Ui.NAVY?0.31f:0.40f)))); }
     Channel selected() { return channel; }
     View controls() { return pause; }
     String selectedUrl() { return channel==null?"":channel.url(); }
@@ -130,7 +143,7 @@ final class LivePreview {
         if(!playable(selected)) return;
         boolean same=channel!=null && channel.url().equals(selected.url());
         if(!same) { release(); guide=null; }
-        channel=selected; remembered=selected.url(); title.setText(television?hint():"Na żywo · "+selected.name()); if(channelLabel!=null) channelLabel.setText(selected.name()); full.setEnabled(true); pause.setEnabled(true);
+        channel=selected; remembered=selected.url(); title.setText(television?hint():"Na żywo · "+selected.name()); if(channelLabel!=null) channelLabel.setText(NewestTitles.bare(selected.name())[1]); full.setEnabled(true); pause.setEnabled(true);
         if(active && visible) { if(user && player!=null && player.getPlayerError()!=null && same) { recovery.retryNow(); } else start(); }
         rememberSelection();
         updateGuide(); if(active && visible) { ui.removeCallbacks(guideTick); ui.postDelayed(guideTick,1000); } if(user) selectionChanged.run();
@@ -149,6 +162,7 @@ final class LivePreview {
         long now=System.currentTimeMillis()/1000; Guide.Program current=null,next=null;
         if(data!=null) for(Guide.Program program:data.programs()) { if(program.current(now)) current=program; else if(program.start()>now && (next==null || program.start()<next.start())) next=program; }
         java.time.format.DateTimeFormatter clock=java.time.format.DateTimeFormatter.ofPattern("HH:mm").withZone(java.time.ZoneId.systemDefault());
+        showUpcoming(data,now,clock);
         programTitle.setText(current!=null?current.title():data==null?"Wczytywanie programu…":"Brak programu TV dla tego kanału");
         times.setText(current==null?"":clock.format(java.time.Instant.ofEpochSecond(current.start()))+"  –  "+clock.format(java.time.Instant.ofEpochSecond(current.end())));
         remaining.setText(current==null?"":"Do końca: "+Math.max(1,(current.end()-now+59)/60)+" min");
@@ -184,7 +198,7 @@ final class LivePreview {
         PlaybackHandoff.Transfer transfer=PlaybackHandoff.take(token,returned.url());
         if(transfer==null) { select(returned); return; }
         release(); activity.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); channel=returned; remembered=returned.url(); guide=null; player=transfer.player(); observing=true; weak=PlaybackSettings.weakInternet(activity);
-        title.setText(television?hint():"Na żywo · "+returned.name()); if(channelLabel!=null) channelLabel.setText(returned.name()); rememberSelection(); attach(); updateGuide(); selectionChanged.run();
+        title.setText(television?hint():"Na żywo · "+returned.name()); if(channelLabel!=null) channelLabel.setText(NewestTitles.bare(returned.name())[1]); rememberSelection(); attach(); updateGuide(); selectionChanged.run();
     }
     private void release() {
         closeRecovery();
