@@ -3,27 +3,41 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=1920, initial-scale=1">
-  <title>TV Player</title>
+  <title>OKTV Player</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <div id="backdrop" aria-hidden="true"><img id="backdrop-art" alt="" hidden></div>
   <main id="app">
-    <header><div class="brand">TV PLAYER <span>SAMSUNG TV</span></div><time id="clock"></time></header>
     <section id="screen" aria-live="polite"></section>
-    <footer><span id="status">Wczytywanie biblioteki…</span><span>Strzałki · OK wybierz · Wstecz powrót</span></footer>
+    <footer><span id="status">Wczytywanie biblioteki…</span><span id="hints"><b>CH +/−</b> strona <b>OK</b> wybierz <b>Info</b> opcje <b>Wstecz</b> powrót</span></footer>
   </main>
   <section id="player" hidden aria-label="Odtwarzacz">
     <object id="av-player" type="application/avplayer"></object>
     <video id="html-player" playsinline></video>
-    <div id="player-controls"><h2 id="playing-title"></h2><p id="playback-status"></p><div class="player-actions">
-      <button data-action="player-back">‹ Biblioteka</button><button data-action="rewind">−30 s</button><button data-action="pause">Pauza / odtwórz</button><button data-action="forward">+30 s</button><button data-action="player-guide">Program TV</button><button data-action="tracks">Audio / napisy</button>
-    </div></div>
+    <div id="player-controls">
+      <button data-action="player-back" class="bar-close" aria-label="Wróć do biblioteki"></button>
+      <p id="playback-status"></p>
+      <p id="bar-keys"><b>◀</b> Kanały i bukiety <b>▶</b> Program TV <b>OK</b> Opcje i kanały na pasku</p>
+      <div class="panel">
+        <div class="bar"><div id="bar-logo"></div>
+          <div id="bar-now" class="bar-copy"><div class="bar-head"><b id="bar-live">NA ŻYWO</b><span id="bar-number"></span><span id="playing-title"></span><b id="bar-tech"></b></div><h2 class="bar-title"></h2><p><span class="bar-time"></span><span id="bar-left"></span></p></div>
+          <div id="bar-next"><p>Następnie <span class="bar-time"></span></p><strong class="bar-title"></strong></div><span id="bar-clock"></span>
+        </div>
+        <span id="bar-progress" class="progress"><i></i></span>
+        <div class="player-actions"><button data-action="pause" class="primary" aria-label="Pauza / odtwórz"></button><button data-action="player-options" aria-label="Opcje"></button><button data-action="previous" class="with-icon" aria-label="Poprzedni odcinek" hidden></button><button data-action="rewind">−30 s</button><button data-action="forward">+30 s</button><button data-action="following" class="with-icon" aria-label="Następny odcinek" hidden></button><button data-action="tracks">Dźwięk i napisy</button><div id="strip" aria-label="Kanały"></div></div>
+      </div>
+    </div>
     <div id="subtitle" aria-live="off"></div>
+    <div id="drawer" hidden></div>
   </section>
   <section id="modal" hidden role="dialog" aria-modal="true"><div id="dialog"></div></section>
   <script src="$WEBAPIS/webapis/webapis.js"></script>
+  <script src="diagnostics.js"></script>
   <script src="core.js"></script>
   <script src="storage.js"></script>
+  <script src="qrcode.js"></script>
+  <script src="phone.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

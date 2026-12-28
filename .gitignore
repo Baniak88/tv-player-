@@ -7,3 +7,4 @@ local.properties
 *.iml
 __pycache__/
 dist/
+tv-smoke-output/

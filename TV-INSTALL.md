@@ -25,9 +25,17 @@ Pilot: strzałki i OK wybierają pozycję. Menu lub przytrzymanie OK otwiera EPG
 
 ## Samsung Tizen — w tym telewizory z 2024 r.
 
-Samsung Tizen nie instaluje APK. Osobna aplikacja jest w katalogu `samsung/`. Korzysta z Samsung AVPlay i pilota. Obsługuje Xtream/M3U, TV, filmy, seriale i odcinki, bukiety dostawcy, sortowanie, wyszukiwanie, ulubione oraz EPG z API konta. Docelowy rocznik to 2024; minimalna wersja pakietu to Tizen 4.0.
+Samsung Tizen nie instaluje APK. Osobna aplikacja jest w katalogu `samsung/`. Korzysta z Samsung AVPlay i pilota. Obsługuje Xtream/M3U, TV, filmy, seriale i odcinki, bukiety dostawcy, sortowanie, wyszukiwanie, ulubione oraz EPG z API konta. Na liście TV pierwsze OK włącza podgląd kanału, drugie pełny ekran; podgląd można wyłączyć w ustawieniach. Podczas oglądania kanału strzałka w lewo otwiera bukiety i kanały z programem, strzałka w prawo program TV kanału, a kanał zmieniają przyciski CH +/−. Panele znikają same po kilku sekundach. Lista przewija się płynnie, a Kanał +/− przeskakuje o ekran. Dla list M3U z panelu (`get.php`) kanały, filmy i seriale pochodzą z panelu; plik jest używany, gdy panel nie odpowiada. Menu z sekcjami, „Moją listą” i ustawieniami jest po lewej stronie. Strona główna zaczyna się od nowych filmów albo od telewizji (**Ustawienia → Strona główna zaczyna się od**) i pokazuje trwające programy, kontynuowanie oglądania oraz ostatnio dodane filmy i seriale; zdjęcia programów pochodzą z własnego linku XMLTV, jeśli je zawiera. **Szukaj** otwiera klawiaturę na ekranie i od razu pokazuje wyniki z filmów, seriali i kanałów. W Filmach i Serialach **Sortuj** zmienia kolejność tytułów, **Język** zostawia tylko wybrany kraj, a przy sortowaniu A–Z litery po prawej przenoszą do tytułu. Przytrzymana strzałka przyspiesza przewijanie, Kanał +/− zmienia stronę. Picony kanałów są dopasowywane po nazwie: polskie z listy serwisu epg.ovh, brytyjskie i amerykańskie z publicznej bazy iptv-org (listę odświeża `node scripts/update-samsung-picons.cjs`; **Ustawienia → Picony kanałów** pozwala zostać przy obrazkach dostawcy). **Ustawienia → Diagnostyka i logi** zbiera logi bez loginu, hasła i adresu serwera, pokazuje je na TV i przekazuje do telefonu kodem QR; sprawdza też połączenie ze źródłem. Docelowy rocznik to 2024; minimalna wersja pakietu to Tizen 4.0.
 
-**TV-Player-Samsung-0.9.0-unsigned.wgt jest niepodpisanym pakietem deweloperskim. Nie jest jeszcze gotowy do instalacji na TV.** Potrzebny jest profil certyfikatu Samsung z certyfikatem autora i dystrybutora dopuszczającym konkretny telewizor. W czasie przygotowania nie były dostępne certyfikaty ani DUID użytkownika. Nie należy zmieniać nazwy APK lub źródłowego ZIP na WGT.
+**TV-Player-Samsung-2.18.1-unsigned.wgt jest niepodpisanym pakietem deweloperskim. Nie jest jeszcze gotowy do instalacji na TV.** Potrzebny jest profil certyfikatu Samsung z certyfikatem autora i dystrybutora dopuszczającym konkretny telewizor. W czasie przygotowania nie były dostępne certyfikaty ani DUID użytkownika. Nie należy zmieniać nazwy APK lub źródłowego ZIP na WGT.
+
+### Dodawanie listy z telefonu i ustawienia (od 2.3.3)
+
+Na ekranie głównym lub w Ustawieniach wybierz **Dodaj listę z telefonu**. TV pokaże kod QR, adres i sześciocyfrowy kod. Zeskanuj QR telefonem w tej samej sieci, wpisz kod oraz link M3U albo dane Xtream. Formularz udostępnia mała usługa w tle działająca na telewizorze (`phone-service.js`) tylko do odebrania danych, zamknięcia okna lub upływu 5 minut. Pięć błędnych kodów blokuje sesję. Usługa nie wydaje zapisanych danych konta.
+
+**Ustawienia** obejmują źródło, konto, tryb słabszego internetu, format obrazu, własny link XMLTV (także `.gz` na modelach z obsługą `DecompressionStream`), kolejność bukietów i tytułów, widok filmów i seriali oraz usunięcie biblioteki. Podczas oglądania przycisk **Opcje** lub Info otwiera opcje odtwarzania, a Kanał +/− zmienia kanał. Audycje oznaczone ↶ w programie TV można odtworzyć z archiwum dostawcy. Filmy i odcinki wznawiają się od ostatniego miejsca.
+
+Uruchamianie usługi i archiwum sprawdzono tylko testami z atrapą API Samsunga — wymagają potwierdzenia na telewizorze.
 
 ### Podpisanie i instalacja z komputera
 
@@ -41,7 +49,7 @@ Samsung Tizen nie instaluje APK. Osobna aplikacja jest w katalogu `samsung/`. Ko
 bash scripts/install-samsung.sh NAZWA_PROFILU_SAMSUNG NAZWA_URZADZENIA
 ```
 
-Skrypt buduje projekt, podpisuje go lokalnym profilem, sprawdza obecność obu podpisów i uruchamia instalację przez Tizen CLI. Kopia podpisanego pakietu trafia do `dist/TV-Player-Samsung-0.9.0-signed.wgt`. Certyfikaty i ich hasła pozostają na komputerze użytkownika. Skrypt nie publikuje aplikacji w sklepie Samsunga.
+Skrypt buduje projekt, podpisuje go lokalnym profilem, sprawdza obecność obu podpisów i uruchamia instalację przez Tizen CLI. Kopia podpisanego pakietu trafia do `dist/TV-Player-Samsung-2.18.1-signed.wgt`. Certyfikaty i ich hasła pozostają na komputerze użytkownika. Skrypt nie publikuje aplikacji w sklepie Samsunga.
 
 Alternatywnie zaimportuj katalog `samsung` w Tizen Studio, wybierz profil certyfikatu Samsung i uruchom projekt jako Tizen Web Application na podłączonym TV.
 
@@ -61,6 +69,7 @@ Dokumentacja Samsunga: [połączenie z TV](https://developer.samsung.com/smarttv
 ```sh
 gradle :app:testDebugUnitTest :tv:lintDebug :tv:assembleDebug :tv:assembleDebugAndroidTest
 node samsung/tests/core.test.cjs
+node samsung/tests/phone.test.cjs
 node samsung/tests/browser.cjs
 python3 scripts/package-samsung.py
 ```
