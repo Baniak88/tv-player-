@@ -1,40 +1,38 @@
-# Oryginalny Fire Stick i jego port na Androida
+# Fire Stick i jego port na Androida
 
-Podstawą obu paczek jest **Fire Stick 0.9.16**, commit `67fa2975945dc4a92400c568ac855596e93e4a98`. Port Androida zachowuje jego motywy, zasoby i styl ekranów, z osobnymi wariantami Androida dostosowanymi do pionu i poziomu oraz poprawionym transportem HTTP. Nie uruchamia starego ekranu telefonu „Co oglądamy?”.
+Aktualne wersje to **Fire Stick 2.5.0** i **Android 2.4.0**. Port Androida zachowuje motywy, zasoby i styl ekranów Fire Sticka, z osobnymi wariantami Androida dostosowanymi do pionu i poziomu oraz poprawionym transportem HTTP. Nie uruchamia starego ekranu telefonu „Co oglądamy?”.
 
 | Urządzenie | Odpowiedni plik | Pakiet |
 | --- | --- | --- |
-| Fire Stick / Android TV | [Oryginalny APK TV 0.9.16](https://github.com/Baniak88/tv-player-/releases/download/v0.9.16-tv-preview/OKTV-Player-TV-0.9.16-preview.apk) | `pl.tvplayer.television` |
-| Telefon / tablet z Androidem | [Port Android 0.9.22](https://github.com/Baniak88/tv-player-/releases/download/v0.9.22-android/OKTV-Player-Android-0.9.22.apk) | `pl.tvplayer.preview` |
+| Fire Stick / Android TV | [Najnowszy APK TV](https://github.com/Baniak88/tv-player-/releases/latest/download/OKTV-Player-TV.apk) | `pl.tvplayer.television` |
+| Telefon / tablet z Androidem | [Port Android 2.4.0](https://github.com/Baniak88/tv-player-/releases/download/v2.4.0-android/OKTV-Player-Android-2.4.0.apk) | `pl.tvplayer.preview` |
 
-Błędne wydanie Android 1.1.8 ze starym ekranem telefonu zostało wycofane. Nowy APK Androida ma `versionCode 39` oraz ten sam podpis preview, więc może je zaktualizować pomimo innej nazwy wersji. Instalacja nie wymaga usuwania poprzedniej aplikacji. Konta i biblioteki obu pakietów są lokalne; przy pierwszym uruchomieniu portu może być potrzebne dodanie źródła w Opcje → Źródło.
+Błędne wydanie Android 1.1.8 ze starym ekranem telefonu zostało wycofane. Nowy APK Androida ma `versionCode 66` oraz ten sam podpis preview, więc może je zaktualizować pomimo innej nazwy wersji. Instalacja nie wymaga usuwania poprzedniej aplikacji. Konta i biblioteki obu pakietów są lokalne; przy pierwszym uruchomieniu portu może być potrzebne dodanie źródła w Opcje → Źródło.
 
-## Przywrócenie oryginalnego Fire Sticka z Chromebooka
+## Instalacja Fire Sticka z Chromebooka
 
-Poniższy blok pobiera dokładnie oryginalną paczkę **0.9.16** i otwiera pakiet TV. Na Fire Sticku włącz debugowanie ADB, a w instalatorze wpisz jego IP. Przy prywatnym repozytorium potrzebne jest konto GitHub z dostępem.
+Poniższy blok pobiera najnowszą paczkę Fire Stick i instaluje pakiet TV. Na Fire Sticku włącz debugowanie ADB, a w instalatorze wpisz jego IP.
 
 ```bash
 (
 set -e
 sudo apt update
-sudo apt install -y gh adb unzip
-gh auth status --hostname github.com >/dev/null 2>&1 ||
-  gh auth login --hostname github.com --git-protocol https --web
+sudo apt install -y curl adb unzip
 oktv_dir=$(mktemp -d)
-gh release download v0.9.16-tv-preview --repo Baniak88/tv-player- \
-  --pattern OKTV-FireStick-Chromebook.zip --dir "$oktv_dir"
+curl -fL -o "$oktv_dir/OKTV-FireStick-Chromebook.zip" \
+  https://github.com/Baniak88/tv-player-/releases/latest/download/OKTV-FireStick-Chromebook.zip
 unzip -q "$oktv_dir/OKTV-FireStick-Chromebook.zip" -d "$oktv_dir/aplikacja"
 bash "$oktv_dir/aplikacja/install-firestick.sh"
 )
 ```
 
-To instalacja tego samego APK przez `install -r` z zachowaniem danych przy zgodnym podpisie. Instalator wybiera pakiet TV; nie wybiera starszej aplikacji telefonu, jeżeli obie zostały zainstalowane na Fire Sticku. Wymagany Fire OS 6+ / Android TV 7.1+. Vega OS i Fire OS 5 nie są obsługiwane.
+Instalacja przez `install -r` zachowuje dane przy zgodnym podpisie. Instalator wybiera pakiet TV; nie wybiera starszej aplikacji telefonu, jeżeli obie zostały zainstalowane na Fire Sticku. Wymagany Fire OS 6+ / Android TV 7.1+. Vega OS i Fire OS 5 nie są obsługiwane.
 
-Oryginalny APK Fire Sticka ma SHA-256 `6e75e4949b117e135b35b3e5ac59133d766ebc364c5cb90cb0418634043e9e39`. Pliki wydania TV nie zostały przebudowane ani podmienione.
+Instalator sprawdza sumę SHA-256 APK zapisaną w paczce.
 
 ## Instalacja portu na telefonie lub tablecie
 
-1. Otwórz [wydanie Android 0.9.22](https://github.com/Baniak88/tv-player-/releases/tag/v0.9.22-android), zaloguj się na GitHubie, jeśli repozytorium jest prywatne, i pobierz `OKTV-Player-Android-0.9.22.apk`.
+1. Otwórz [wydanie Android 2.4.0](https://github.com/Baniak88/tv-player-/releases/tag/v2.4.0-android) i pobierz `OKTV-Player-Android-2.4.0.apk`.
 2. Otwórz APK na urządzeniu i zatwierdź instalację lub aktualizację. Wymagany Android 8.0+.
 3. Ekran obraca się automatycznie według czujnika telefonu, również przy systemowej blokadzie obrotu. Zachowuje ciemny interfejs Fire Sticka. W pionie przycisk **Bukiety TV / filmów / seriali** otwiera listę grup z wyszukiwaniem; wybrany bukiet pozostaje po obrocie i po powrocie z oglądania. Menu odtwarzacza jest przewijane i dopasowane do szerokości telefonu. Przyciski, plakaty i kanały wybierasz dotykiem. Strzałki ◀/▶ na pełnym ekranie TV chowają się razem z paskiem opcji po 5 sekundach. Dotknięcie obrazu pokazuje je ponownie. Te dodatki nie są kompilowane do wersji Fire Stick.
 
@@ -42,10 +40,10 @@ Suma APK znajduje się w `SHA256SUMS-Android.txt` w tym samym wydaniu. Filmy, se
 
 ## Rozdzielenie kompilacji
 
-- `:tv` to oryginalny Fire Stick 0.9.16. Jego kod i konfiguracja pozostają identyczne z oryginalnym wydaniem.
+- `:tv` to aplikacja Fire Stick 2.5.0.
 - `:android` używa wspólnej bazy oraz własnego manifestu i wariantów ekranów/transportu dla telefonu. Zmiany są w module `android/`; oryginalne pliki TV pozostają niezmienione. Szczegóły: [android/README.md](android/README.md).
 - `:app` pozostaje historycznym modułem telefonu; nie jest źródłem publikowanego portu.
-- `bash scripts/verify-firestick-base.sh` sprawdza brak zmian w `tv/` i współdzielonych źródłach odtwarzacza względem oryginalnego wydania.
+- `bash scripts/verify-firestick-base.sh` sprawdza brak zmian w `tv/` i współdzielonych źródłach odtwarzacza względem commitu wydania Fire Stick zapisanego w skrypcie.
 
 ```bash
 gradle :app:testDebugUnitTest :android:lintDebug :android:assembleDebug :android:assembleDebugAndroidTest

@@ -11,8 +11,8 @@ cleanup() {
 trap cleanup EXIT
 adb shell settings put secure immersive_mode_confirmations confirmed
 # The published package replaces the previous release in place, starts, stays alive and cannot be debugged.
-curl --silent --show-error --fail --location --output previous.apk https://github.com/Baniak88/tv-player-/releases/download/v2.3.0-android/OKTV-Player-Android-2.3.0.apk
-echo 'ee70054df004eb7f7da1643339c85144ba8aaf97aaab3774627d44aa7491c448  previous.apk' | sha256sum -c -
+# The workflow downloads previous.apk from the newest published Android release and checks its sum.
+test -s previous.apk
 adb install previous.apk
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard

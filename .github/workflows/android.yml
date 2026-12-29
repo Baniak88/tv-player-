@@ -58,6 +58,17 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: {name: OKTV-Android-2.4.0, path: apk}
+      - name: Download the newest published Android release for the upgrade test
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq '[.[]|select((.draft|not) and (.tag_name|endswith("-android")))]|sort_by(.published_at)|last|.tag_name // ""')
+          [ -n "$tag" ] || { echo 'No published Android release to upgrade from'; exit 1; }
+          echo "Upgrading from $tag"
+          gh release download "$tag" --pattern 'OKTV-Player-Android-*.apk' --pattern SHA256SUMS-Android.txt --dir previous
+          (cd previous && sha256sum -c SHA256SUMS-Android.txt)
+          mv previous/OKTV-Player-Android-*.apk previous.apk
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -95,14 +106,12 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with: {name: OKTV-Android-2.4.0, path: apk}
-      - name: Publish Android port while preserving the original TV package
+      - name: Publish Android port
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           SOURCE_SHA: ${{ github.sha }}
         run: |
-          gh release download v0.9.16-tv-preview --pattern OKTV-Player-TV.apk --dir firestick-original
-          echo '6e75e4949b117e135b35b3e5ac59133d766ebc364c5cb90cb0418634043e9e39  firestick-original/OKTV-Player-TV.apk' | sha256sum -c -
           cp apk/release/android-release.apk OKTV-Player-Android-2.4.0.apk
           sha256sum OKTV-Player-Android-2.4.0.apk > SHA256SUMS-Android.txt
           gh release create v2.4.0-android OKTV-Player-Android-2.4.0.apk SHA256SUMS-Android.txt --target "$SOURCE_SHA" --prerelease --latest=false --title "OKTV Player Android 2.4.0" --notes "Seriale: przyciski Poprzedni i Następny odcinek oraz lista odcinków w odtwarzaczu. Do Mojej listy można dodać cały serial, sezon lub pojedynczy odcinek. Napisy są wyłączone, dopóki ich nie wybierzesz; wybrany język dźwięku i napisów jest zapamiętywany. Instaluje się na poprzednią wersję; konto i ulubione zostają. Zwykłe wydanie zamiast wersji testowej (debug)."

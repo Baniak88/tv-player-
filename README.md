@@ -2,9 +2,9 @@
 
 
 **Wersja 2.0** (Android i Fire TV): [szybsze kanały i poprawki EPG](EPG-WYDAJNOSC.md), ten sam wygląd co Android 0.9.38 i Fire TV 0.9.26.
-Oryginalny **Fire Stick 0.9.16** i jego bezpośredni **port Android 0.9.22**. Android zachowuje styl Fire Sticka, dostosowując ekrany TV, filmów i seriali do pionu i poziomu. Strzałki kanałów chowają się po 5 sekundach i wracają po dotknięciu obrazu. [Przywrócenie Fire Sticka i instalacja portu na Androidzie](ANDROID-FIRESTICK.md). Błędne wydanie Android 1.1.8 ze starym ekranem telefonu zostało wycofane.
+**Fire Stick 2.5.0** i jego bezpośredni **port Android 2.4.0**. Android zachowuje styl Fire Sticka, dostosowując ekrany TV, filmów i seriali do pionu i poziomu. Strzałki kanałów chowają się po 5 sekundach i wracają po dotknięciu obrazu. [Instalacja na Fire Sticku i Androidzie](ANDROID-FIRESTICK.md). Błędne wydanie Android 1.1.8 ze starym ekranem telefonu zostało wycofane.
 
-Wersja TV: **OKTV Player TV 0.9.26-preview**, Android: **0.9.32**. [Prosta instalacja z terminala Chromebooka na Fire Stick](CHROMEBOOK-FIRESTICK.md). [Xiaomi TV Box S 3. gen (Google TV, Android 14)](xiaomi/README.md). [Pozostałe sposoby instalacji na TV](TV-INSTALL.md).
+Aktualne wersje: Fire TV **2.5.0**, Samsung **2.18.1**, Android **2.4.0**. [Prosta instalacja z terminala Chromebooka na Fire Stick](CHROMEBOOK-FIRESTICK.md). [Xiaomi TV Box S 3. gen (Google TV, Android 14)](xiaomi/README.md). [Pozostałe sposoby instalacji na TV](TV-INSTALL.md).
 
 [Nowy interfejs TV i powrót do bukietu 0.9.6](OKTV-TV-0.9.6.md). [Zmiany katalogu TV 0.9.5](OKTV-TV-0.9.5.md). [Raport testów 0.9.5](TEST-TV-0.9.5.md). [Poprzedni raport testów 0.9.4](TEST-TV-0.9.4.md).
 
@@ -23,7 +23,11 @@ Dostępne są również filmy i seriale z miniaturami dostawcy, podgląd TV, EPG
 
 ## Instalacja
 
-[Port Android 0.9.22](https://github.com/Baniak88/tv-player-/releases/tag/v0.9.22-android): pobierz `OKTV-Player-Android-0.9.22.apk`, otwórz go na telefonie lub tablecie i zatwierdź instalację. Przy prywatnym repozytorium zaloguj się na konto GitHub z dostępem. [Oryginalny Fire Stick 0.9.16](https://github.com/Baniak88/tv-player-/releases/tag/v0.9.16-tv-preview) pozostaje osobno, z niezmienionym APK. [Instrukcja obu wersji i gotowy kod przywrócenia Fire Sticka](ANDROID-FIRESTICK.md).
+- **Android (telefon, tablet):** pobierz [`OKTV-Player-Android-2.4.0.apk`](https://github.com/Baniak88/tv-player-/releases/download/v2.4.0-android/OKTV-Player-Android-2.4.0.apk), otwórz go na urządzeniu i zatwierdź instalację.
+- **Fire Stick / Android TV:** [`OKTV-Player-TV.apk`](https://github.com/Baniak88/tv-player-/releases/latest/download/OKTV-Player-TV.apk) lub [paczka na Chromebooka](https://github.com/Baniak88/tv-player-/releases/latest/download/OKTV-FireStick-Chromebook.zip).
+- **Samsung TV:** niepodpisany pakiet `.wgt` z [najnowszego wydania TV](https://github.com/Baniak88/tv-player-/releases/latest); wymaga własnego certyfikatu Samsung, zobacz [instrukcję TV](TV-INSTALL.md).
+
+[Instrukcja dla Fire Sticka i Androida](ANDROID-FIRESTICK.md).
 
 Paczki preview nie są wydaniami sklepowymi. Android używa pakietu `pl.tvplayer.preview` i zachowuje dotychczasowy klucz preview. Aktualizacja zgodnie podpisanej wersji zachowuje lokalną bibliotekę bez odinstalowywania. Wersja TV to osobny pakiet `pl.tvplayer.television`.
 

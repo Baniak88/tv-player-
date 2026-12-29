@@ -1,16 +1,16 @@
-# OKTV Player TV 2.2.3 — instalacja
+# OKTV Player TV 2.5.0 — instalacja
 
-**Chromebook:** pobierz [`OKTV-FireStick-Chromebook.zip`](https://github.com/Baniak88/tv-player-/releases/download/v2.2.3-tv/OKTV-FireStick-Chromebook.zip) i skorzystaj z [instrukcji terminala Linux](CHROMEBOOK-FIRESTICK.md). Paczka zawiera APK i instalator ADB sprawdzający adres urządzenia, sumę APK i wynik aktualizacji.
+**Chromebook:** pobierz [`OKTV-FireStick-Chromebook.zip`](https://github.com/Baniak88/tv-player-/releases/latest/download/OKTV-FireStick-Chromebook.zip) i skorzystaj z [instrukcji terminala Linux](CHROMEBOOK-FIRESTICK.md). Paczka zawiera APK i instalator ADB sprawdzający adres urządzenia, sumę APK i wynik aktualizacji.
 
 ## Fire TV i Android TV / Google TV
 
-Użyj pliku [**OKTV-Player-TV-2.2.3.apk**](https://github.com/Baniak88/tv-player-/releases/download/v2.2.3-tv/OKTV-Player-TV-2.2.3.apk) z [wydania v2.2.3-tv](https://github.com/Baniak88/tv-player-/releases/tag/v2.2.3-tv) lub, na Fire TV, paczki Chromebooka. Obsługiwane są Fire OS 6+ i Android TV 7.1+, w tym pierwsza generacja Sticka 4K. APK nie działa na Vega OS / 4K Select.
+Użyj pliku [**OKTV-Player-TV.apk**](https://github.com/Baniak88/tv-player-/releases/latest/download/OKTV-Player-TV.apk) z [najnowszego wydania](https://github.com/Baniak88/tv-player-/releases/latest) lub, na Fire TV, paczki Chromebooka. Obsługiwane są Fire OS 6+ i Android TV 7.1+, w tym pierwsza generacja Sticka 4K. APK nie działa na Vega OS / 4K Select.
 
 1. Zainstaluj na TV aplikację **Downloader** i zezwól jej w ustawieniach systemu na instalowanie nieznanych aplikacji.
 2. Wpisz w niej poniższy adres, a po pobraniu wybierz instalację. Repozytorium jest publiczne, więc logowanie do GitHuba nie jest potrzebne. Możesz też pobrać APK na innym urządzeniu i przesłać go na TV.
 
    ```text
-   https://github.com/Baniak88/tv-player-/releases/download/v2.2.3-tv/OKTV-Player-TV.apk
+   https://github.com/Baniak88/tv-player-/releases/latest/download/OKTV-Player-TV.apk
    ```
 
 3. Uruchom OKTV Player i wybierz **Opcje → Źródło → Dodaj przez telefon**.
@@ -23,20 +23,20 @@ Z komputera z Android platform-tools można użyć:
 
 ```sh
 adb connect ADRES_IP_TV:5555
-adb -s ADRES_IP_TV:5555 install -r OKTV-Player-TV-2.2.3.apk
+adb -s ADRES_IP_TV:5555 install -r OKTV-Player-TV.apk
 ```
 
-`OKTV-Player-TV.apk` i `OKTV-Player-TV-2.2.3.apk` to ten sam plik. Suma SHA-256:
+`OKTV-Player-TV.apk` i `OKTV-Player-TV-2.5.0.apk` to ten sam plik. Suma SHA-256 wersji 2.5.0:
 
 ```text
-416303c434f8fcfaafb70d3e974bfe383897530bf926e93f9430add813099299
+f21992822166cbdbc86d23469460903246cd653ada71f8f07263a3a48474e37a
 ```
 
 Pilot: strzałki i OK wybierają pozycję. Menu lub przytrzymanie OK otwiera opcje pozycji, w tym EPG i ulubione. Wstecz wraca. Odtwarzacz pozostaje poziomy i reaguje na przyciski multimedialne. TV pobiera się jako pierwsze; duże katalogi filmów i seriali dopiero po wybraniu sekcji. Wersja TV ma osobną, szyfrowaną bibliotekę, niezależną od aplikacji telefonu.
 
 ## Xiaomi TV Box S (3. generacja, Google TV / Android 14)
 
-Ten sam APK co na Fire Sticku, z osobnym instalatorem obsługującym Debugowanie bezprzewodowe Androida 14. Pobierz `OKTV-Xiaomi-TV-Box.zip` i skorzystaj z [instrukcji Xiaomi](xiaomi/README.md). Bez terminala: skopiuj APK na pendrive i zainstaluj menedżerem plików na boxie (opis w tej samej instrukcji, punkt 3).
+Ten sam APK co na Fire Sticku. Najprościej: skopiuj [OKTV-Player-TV.apk](https://github.com/Baniak88/tv-player-/releases/latest/download/OKTV-Player-TV.apk) na pendrive i zainstaluj menedżerem plików na boxie ([instrukcja Xiaomi](xiaomi/README.md), punkt 3). Paczka `OKTV-Xiaomi-TV-Box.zip` z instalatorem dla terminala nie jest teraz publikowana w wydaniach; można ją zbudować ze źródeł.
 
 ## Samsung Tizen — w tym telewizory z 2024 r.
 

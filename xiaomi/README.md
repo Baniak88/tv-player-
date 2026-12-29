@@ -1,6 +1,6 @@
 # OKTV Player na Xiaomi TV Box S (3. generacja)
 
-Wersja dla **Xiaomi TV Box S 3. gen., model `MiTV-AFMU0`, Google TV / Android TV 14**. To ta sama aplikacja co na Fire Sticku: identyczny APK **0.9.26-preview**, pakiet `pl.tvplayer.television`, podpis preview i wszystkie funkcje (TV z podglądem, filmy, seriale, EPG, ulubione, nagrywanie, dodawanie źródła przez telefon). Nic nie jest wycięte ani zmienione.
+Wersja dla **Xiaomi TV Box S 3. gen., model `MiTV-AFMU0`, Google TV / Android TV 14**. To ta sama aplikacja co na Fire Sticku: ten sam APK, pakiet `pl.tvplayer.television`, podpis preview i wszystkie funkcje (TV z podglądem, filmy, seriale, EPG, ulubione, nagrywanie, dodawanie źródła przez telefon). Nic nie jest wycięte ani zmienione.
 
 Paczka `OKTV-Xiaomi-TV-Box.zip` zawiera APK, sumę SHA-256, instalator `install-xiaomi.sh` i tę instrukcję. Działa też na innych urządzeniach Android TV / Google TV 7.1+.
 
@@ -15,7 +15,7 @@ Paczka `OKTV-Xiaomi-TV-Box.zip` zawiera APK, sumę SHA-256, instalator `install-
 
 Nie masz terminala? Przejdź do [instalacji z pendrive’a](#3-instalacja-z-pendrivea-bez-terminala-i-bez-komputera-z-linuksem).
 
-Pobierz ZIP do katalogu, w którym działa terminal (na Chromebooku: **Pliki Linuksa**), a następnie:
+Paczka ZIP nie jest teraz publikowana w wydaniach: [zbuduj ją ze źródeł](#dla-osoby-budującej-paczkę) albo użyj pendrive’a. Umieść ZIP w katalogu, w którym działa terminal (na Chromebooku: **Pliki Linuksa**), a następnie:
 
 ```bash
 sudo apt update && sudo apt install -y adb unzip
@@ -46,7 +46,7 @@ Potrzebny jest pendrive w formacie **FAT32 lub exFAT** (NTFS często nie jest od
 
 **Na komputerze:**
 
-1. Pobierz `OKTV-Player-TV-0.9.26-preview.apk` (z wydania na GitHubie, w przeglądarce zalogowanej do GitHuba) albo wypakuj `OKTV-Player-TV.apk` z paczki ZIP.
+1. Pobierz [`OKTV-Player-TV.apk`](https://github.com/Baniak88/tv-player-/releases/latest/download/OKTV-Player-TV.apk) z najnowszego wydania na GitHubie (logowanie nie jest potrzebne).
 2. Skopiuj plik APK na pendrive’a, najlepiej do głównego katalogu. Bezpiecznie odłącz pendrive’a.
 
 **Na Xiaomi TV Box (jednorazowo):**
